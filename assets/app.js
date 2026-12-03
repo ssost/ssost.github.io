@@ -521,8 +521,15 @@
     if (state.label) bits.push("厂牌 " + esc(state.label));
     if (state.genre) bits.push("类型 " + esc(state.genre));
     state.tags.forEach(function (t) { bits.push("标签 " + esc(tlabel(t))); });
-    if (!bits.length) { $("albumsHint").textContent = "来自论坛的最新原声专辑，可按发帖标签归类筛选"; return; }
-    $("albumsHint").innerHTML = "筛选：" + bits.join(" · ") + ' · <a href="#" id="clearAll" style="color:var(--muted);border-bottom:1px solid var(--line)">清除全部</a>';
+    /* 无筛选时不显示提示文字；有筛选时列出当前条件并提供清除入口 */
+    var hint = $("albumsHint");
+    if (!bits.length) {
+      hint.innerHTML = "";
+      hint.hidden = true;
+      return;
+    }
+    hint.hidden = false;
+    hint.innerHTML = "筛选：" + bits.join(" · ") + ' · <a href="#" id="clearAll" style="color:var(--muted);border-bottom:1px solid var(--line)">清除全部</a>';
     $("clearAll").addEventListener("click", function (e) {
       e.preventDefault();
       clearAllFilters();

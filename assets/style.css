@@ -220,6 +220,9 @@ html[data-theme="light"] .vinyl {
   text-transform: uppercase; opacity: .82; white-space: nowrap;
 }
 .sec-head p { margin: 0; color: var(--muted); font-size: 13px; }
+/* 没有说明段落的栏目，标题不再留多余下边距 */
+.sec-head h2:last-child { margin-bottom: 0; }
+#albums .sec-head h2 { margin-bottom: 0; }
 .sec-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .search-box {
   display: flex; align-items: center; gap: 8px; min-width: 250px;
@@ -259,6 +262,7 @@ html[data-theme="light"] .vinyl {
 }
 .artist-name {
   flex: 1; min-width: 0; font-size: 12px; font-weight: 560; line-height: 1.5;
+  color: var(--text);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .artist-count { flex: none; font-size: 10px; color: var(--muted); }
@@ -390,7 +394,7 @@ html[data-theme="light"] .vinyl {
 .format-pop-list::-webkit-scrollbar-thumb:hover { background: var(--gold); }
 .format-pop-item {
   display: flex; align-items: center; justify-content: space-between; gap: 12px;
-  width: 100%; border: 0; background: transparent; color: var(--text-2);
+  width: 100%; border: 0; background: transparent; color: var(--text);
   border-radius: 8px; padding: 8px 11px; font-size: 12.5px; text-align: left;
   cursor: pointer; transition: background .15s, color .15s;
 }
@@ -434,7 +438,7 @@ html[data-theme="light"] .vinyl {
 .catalog-table .c-no { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
 .catalog-table .c-artist { color: var(--gold); font-weight: 600; white-space: nowrap; }
 .catalog-table .c-album { color: var(--text-2); }
-.catalog-table .c-format { color: var(--muted); font-size: 11px; white-space: nowrap; }
+.catalog-table .c-format { color: var(--text); font-size: 11px; white-space: nowrap; }
 .catalog-table .c-link { text-align: right; color: var(--muted); }
 .catalog-table .c-link a:hover { color: var(--gold); }
 .catalog-empty { padding: 40px; text-align: center; color: var(--muted); font-size: 13px; }
@@ -681,7 +685,7 @@ body.is-loading .genre-grid { opacity: .3; }
   .catalog-table .c-no { grid-column: 1; grid-row: 1; font-size: 10.5px; }
   .catalog-table .c-format {
     grid-column: 3; grid-row: 1; text-align: right; font-size: 11px;
-    color: var(--gold); white-space: nowrap;
+    color: var(--text); white-space: nowrap;
   }
   .catalog-table .c-artist {
     grid-column: 2; grid-row: 1; white-space: normal;
