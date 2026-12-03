@@ -222,17 +222,47 @@ def fetch_rows() -> dict[str, dict[str, str]]:
 
 # ---------------------------------------------------------------- 写回
 
+def _norm_title(text: str) -> str:
+    """归一化标题：去空白、标点与格式标记，OST / O.S.T 视为同一。"""
+    s = re.sub(r"\s+", "", text or "")
+    s = re.sub(r"[\[\(（【][^\]\)）】]*[\]\)）】]", "", s)
+    s = re.sub(r"[·・.,，。、:：;；'\"\-—_]", "", s)
+    return s.upper()
+
+
+def _album_core(text: str) -> str:
+    """取专辑主体（书名号内容优先），用于判断两张贴是否同一张专辑。"""
+    s = _norm_title(text)
+    m = re.search(r"《(.+?)》", s)
+    if m:
+        return m.group(1)
+    parts = re.split(r"[（(]", s, 1)
+    return parts[-1][:18] if len(parts) > 1 else s[8:26]
+
+
 def title_matches(ref_title: str, doc_title: str) -> bool:
-    """编号一致时再校验标题，避免张冠李戴。"""
-    a = re.sub(r"\s+", "", ref_title or "")
-    b = re.sub(r"\s+", "", doc_title or "")
+    """编号一致时再校验标题，避免张冠李戴。
+
+    允许的差异：艺人署名不同、译名/副标题不同（如 OST ↔ O.S.T）、
+    中英文写法不同（如《闪灵二人组》↔ GetBackers 这类同一作品的不同译名）。
+    """
+    a, b = _norm_title(ref_title), _norm_title(doc_title)
     if not a or not b:
         return True
-    if a == b:
+    if a == b or a[:18] == b[:18]:
         return True
-    # 去掉末尾格式标记后比较
-    strip = lambda s: re.sub(r"[\[\(（【].*?[\]\)）】]", "", s)
-    return strip(a)[:24] == strip(b)[:24]
+    ca, cb = _album_core(ref_title), _album_core(doc_title)
+    if not ca or not cb:
+        return True
+    # 专辑主体一致（互为前缀 / 包含）→ 视为同一张专辑
+    if ca[:10] == cb[:10] or ca[:10] in cb or cb[:10] in ca:
+        return True
+    # 括号内英文原名一致 → 同一作品的不同译名
+    ea = re.search(r"\(([^)]{6,})\)", ref_title or "")
+    eb = re.search(r"\(([^)]{6,})\)", doc_title or "")
+    if ea and eb and _norm_title(ea.group(1))[:12] == _norm_title(eb.group(1))[:12]:
+        return True
+    return False
 
 
 def apply_to_ref(albums: dict, rows: dict[str, dict[str, str]]) -> tuple[int, int, list[str]]:

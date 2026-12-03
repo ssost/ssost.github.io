@@ -588,16 +588,25 @@
       driveBtn.hidden = false;
       driveTip.hidden = true;
       driveTip.textContent = "";
+      driveTip.removeAttribute("href");
     } else if (driveText) {
+      /* 会员专享 / 文字提示 → 按文档原文展示；原文带超链接时保留为可点击 */
       driveBtn.hidden = true;
       driveBtn.removeAttribute("href");
       driveTip.textContent = driveText;
       driveTip.hidden = false;
+      var tipLink = String(drive.tipLink || drive.hint || "").trim();
+      if (tipLink) {
+        driveTip.href = tipLink;
+      } else {
+        driveTip.removeAttribute("href");
+      }
     } else {
       driveBtn.hidden = true;
       driveBtn.removeAttribute("href");
       driveTip.hidden = true;
       driveTip.textContent = "";
+      driveTip.removeAttribute("href");
     }
     $("detailModal").hidden = false;
     document.body.style.overflow = "hidden";
