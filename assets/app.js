@@ -255,11 +255,12 @@
     if (!shown.length) {
       $("artistGrid").innerHTML = '<div class="artist-empty">没有匹配的艺人，试试别的关键词</div>';
     } else {
+      /* 方案 B：纯文字紧凑列表 —— 17px 彩色首字母圆点 + 名字 + 作品数 */
       $("artistGrid").innerHTML = shown.map(function (a) {
         var initial = /^[a-zA-Z]/.test(a.name) ? a.name.charAt(0).toUpperCase() : a.name.charAt(0);
         return '<button type="button" class="artist-card' + (state.artist === a.name ? " selected" : "") + '" data-name="' + esc(a.name) + '" title="' + esc(a.name) + ' · ' + a.count + ' 部作品">' +
-          '<span class="artist-avatar" style="background:' + avatarColor(a.name) + '">' + esc(initial) + "</span>" +
-          '<div class="artist-name">' + esc(a.name) + "</div><div class=\"artist-count\">" + a.count + " 部作品</div></button>";
+          '<span class="artist-dot" style="background:' + avatarColor(a.name) + '" aria-hidden="true">' + esc(initial) + "</span>" +
+          '<span class="artist-name">' + esc(a.name) + '</span><span class="artist-count">' + a.count + "</span></button>";
       }).join("");
       Array.prototype.forEach.call($("artistGrid").querySelectorAll(".artist-card"), function (card) {
         card.addEventListener("click", function () { selectArtist(card.getAttribute("data-name")); });
@@ -620,6 +621,69 @@
       /* 恢复之前选中的格式 */
       if (state.catalogFormat) sel.value = state.catalogFormat;
     }
+    renderFormatPop();
+  }
+
+  /* ---------- 格式下拉：页面内展开，手机端不再弹系统选择器 ---------- */
+  function currentFormatLabel() {
+    if (!state.catalogFormat) return "全部格式";
+    var f = formats.filter(function (x) { return x.name === state.catalogFormat; })[0];
+    return f ? f.name : state.catalogFormat;
+  }
+
+  function renderFormatPop() {
+    var list = $("formatPopList");
+    if (!list) return;
+    var html = '<button type="button" class="format-pop-item' + (state.catalogFormat ? "" : " active") +
+      '" data-format="" role="option" aria-selected="' + (state.catalogFormat ? "false" : "true") + '">' +
+      '<span>全部格式</span><em>' + catalog.length + "</em></button>";
+    html += formats.map(function (f) {
+      var active = state.catalogFormat === f.name;
+      return '<button type="button" class="format-pop-item' + (active ? " active" : "") +
+        '" data-format="' + esc(f.name) + '" role="option" aria-selected="' + (active ? "true" : "false") + '">' +
+        "<span>" + esc(f.name) + "</span><em>" + f.count + "</em></button>";
+    }).join("");
+    list.innerHTML = html;
+    /* 事件用委托绑定，避免重建 DOM 后失效 */
+    if (!list.dataset.bound) {
+      list.dataset.bound = "1";
+      list.addEventListener("click", function (e) {
+        var btn = e.target.closest ? e.target.closest(".format-pop-item") : null;
+        if (!btn) return;
+        var val = btn.getAttribute("data-format");
+        setCatalogFormat(val);
+      });
+    }
+    var text = $("catalogFormatText");
+    if (text) text.textContent = currentFormatLabel();
+    var sel = $("catalogFormat");
+    if (sel && sel.value !== state.catalogFormat) sel.value = state.catalogFormat;
+  }
+
+  /* 统一设置格式筛选：确保「全部格式」能彻底清除 */
+  function setCatalogFormat(value) {
+    state.catalogFormat = value || "";
+    state.catalogPage = 1;
+    closeFormatPop();
+    renderFormatPop();
+    renderCatalog();
+  }
+
+  function openFormatPop() {
+    var pop = $("formatPop");
+    var btn = $("catalogFormatBtn");
+    if (!pop) return;
+    pop.hidden = false;
+    pop.classList.add("open");
+    btn.setAttribute("aria-expanded", "true");
+  }
+  function closeFormatPop() {
+    var pop = $("formatPop");
+    var btn = $("catalogFormatBtn");
+    if (!pop) return;
+    pop.hidden = true;
+    pop.classList.remove("open");
+    btn.setAttribute("aria-expanded", "false");
   }
 
   function filteredCatalog() {
@@ -752,13 +816,28 @@
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
     var fab = $("clearFilterFab");
     if (fab) fab.addEventListener("click", clearAllFilters);
+    var fmtBtn = $("catalogFormatBtn");
+    if (fmtBtn) {
+      fmtBtn.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var pop = $("formatPop");
+        if (pop.hidden) openFormatPop(); else closeFormatPop();
+      });
+    }
     var fmtSel = $("catalogFormat");
     if (fmtSel) {
       fmtSel.addEventListener("change", function () {
-        state.catalogFormat = this.value; state.catalogPage = 1;
-        renderCatalog();
+        setCatalogFormat(this.value);
       });
     }
+    /* 点击下拉外部关闭 */
+    document.addEventListener("click", function (e) {
+      var wrap = $("formatWrap");
+      if (wrap && !wrap.contains(e.target)) closeFormatPop();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeFormatPop();
+    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (el) { el.addEventListener("click", closeModal); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !$("detailModal").hidden) closeModal();
