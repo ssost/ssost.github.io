@@ -613,69 +613,15 @@
     });
     formats = Object.keys(m).map(function (k) { return { name: k, count: m[k] }; })
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "en"); });
-    renderFormatList();
-  }
-
-  /* 格式下拉：自绘面板，手机端不再弹出系统选择器 */
-  function renderFormatList() {
-    var list = $("catalogFormatList");
-    if (!list) return;
-    if (!catalogLoaded) {
-      list.innerHTML = '<div class="dropdown-loading">格式列表加载中…</div>';
-      var lab = $("catalogFormatLabel");
-      if (lab) lab.textContent = state.catalogFormat || "全部格式";
-      return;
-    }
-    var html = '<button type="button" class="dropdown-item' + (state.catalogFormat ? "" : " active") +
-      '" data-format="" role="option" aria-selected="' + (state.catalogFormat ? "false" : "true") + '">' +
-      '<span>全部格式</span><em>' + catalog.length + '</em></button>';
-    html += formats.map(function (f) {
-      var active = state.catalogFormat === f.name;
-      return '<button type="button" class="dropdown-item' + (active ? " active" : "") +
-        '" data-format="' + esc(f.name) + '" role="option" aria-selected="' + (active ? "true" : "false") + '">' +
-        '<span>' + esc(f.name) + '</span><em>' + f.count + '</em></button>';
-    }).join("");
-    list.innerHTML = html;
-    Array.prototype.forEach.call(list.querySelectorAll(".dropdown-item"), function (btn) {
-      btn.addEventListener("click", function () {
-        state.catalogFormat = btn.getAttribute("data-format");
-        state.catalogPage = 1;
-        closeFormatDropdown();
-        renderFormatList();
-        renderCatalog();
-      });
-    });
-    var label = $("catalogFormatLabel");
-    if (label) label.textContent = state.catalogFormat || "全部格式";
-  }
-
-  function openFormatDropdown() {
-    var panel = $("catalogFormatPanel");
-    var toggle = $("catalogFormatToggle");
-    if (!panel) return;
-    panel.hidden = false;
-    panel.classList.add("open");
-    toggle.setAttribute("aria-expanded", "true");
-    document.body.classList.add("dropdown-open");
-    if (!$("dropdownMask")) {
-      var mask = document.createElement("div");
-      mask.className = "dropdown-mask";
-      mask.id = "dropdownMask";
-      mask.addEventListener("click", closeFormatDropdown);
-      document.body.appendChild(mask);
+    var sel = $("catalogFormat");
+    if (sel) {
+      sel.innerHTML = '<option value="">全部格式</option>' +
+        formats.map(function (f) { return '<option value="' + esc(f.name) + '">' + esc(f.name) + "（" + f.count + "）</option>"; }).join("");
+      /* 恢复之前选中的格式 */
+      if (state.catalogFormat) sel.value = state.catalogFormat;
     }
   }
-  function closeFormatDropdown() {
-    var panel = $("catalogFormatPanel");
-    var toggle = $("catalogFormatToggle");
-    if (!panel) return;
-    panel.hidden = true;
-    panel.classList.remove("open");
-    toggle.setAttribute("aria-expanded", "false");
-    document.body.classList.remove("dropdown-open");
-    var mask = $("dropdownMask");
-    if (mask) mask.remove();
-  }
+
   function filteredCatalog() {
     var q = state.catalogQuery.toLowerCase();
     return catalog.filter(function (c) {
@@ -806,23 +752,13 @@
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
     var fab = $("clearFilterFab");
     if (fab) fab.addEventListener("click", clearAllFilters);
-    var fmtToggle = $("catalogFormatToggle");
-    if (fmtToggle) {
-      fmtToggle.addEventListener("click", function (e) {
-        e.stopPropagation();
-        var panel = $("catalogFormatPanel");
-        if (panel.hidden) openFormatDropdown(); else closeFormatDropdown();
+    var fmtSel = $("catalogFormat");
+    if (fmtSel) {
+      fmtSel.addEventListener("change", function () {
+        state.catalogFormat = this.value; state.catalogPage = 1;
+        renderCatalog();
       });
     }
-    var fmtClose = $("catalogFormatClose");
-    if (fmtClose) fmtClose.addEventListener("click", closeFormatDropdown);
-    document.addEventListener("click", function (e) {
-      var dd = $("formatDropdown");
-      if (dd && !dd.contains(e.target)) closeFormatDropdown();
-    });
-    document.addEventListener("keydown", function (e) {
-      if (e.key === "Escape") closeFormatDropdown();
-    });
     Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (el) { el.addEventListener("click", closeModal); });
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !$("detailModal").hidden) closeModal();

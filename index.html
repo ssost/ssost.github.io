@@ -150,19 +150,11 @@
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
           <input id="catalogSearch" type="search" placeholder="搜索目录：艺人 / 专辑 / 格式…" aria-label="搜索完整目录">
         </div>
-        <div class="dropdown" id="formatDropdown">
-          <button type="button" class="select dropdown-toggle" id="catalogFormatToggle"
-                  aria-haspopup="listbox" aria-expanded="false" aria-label="按格式筛选">
-            <span id="catalogFormatLabel">全部格式</span>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
-          </button>
-          <div class="dropdown-panel" id="catalogFormatPanel" role="listbox" hidden>
-            <div class="dropdown-head">
-              <span>按格式筛选</span>
-              <button type="button" class="dropdown-close" id="catalogFormatClose" aria-label="关闭">×</button>
-            </div>
-            <div class="dropdown-list" id="catalogFormatList"></div>
-          </div>
+        <div class="select-wrap">
+          <select id="catalogFormat" class="select" aria-label="按格式筛选">
+            <option value="">全部格式</option>
+          </select>
+          <svg class="select-caret" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
         </div>
       </div>
     </div>
