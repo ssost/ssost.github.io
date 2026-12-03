@@ -2,8 +2,13 @@
 # -*- coding: utf-8 -*-
 """站点数据包拆分与瘦身。
 
-站点首屏只加载 data/site.js（艺人 / 新碟 / 类型 / 厂牌所需），
-完整目录体积较大，放在 data/catalog.js 里由页面空闲时或滚动到目录区再异步加载。
+四个文件分工：
+    data/site.js      首屏核心：艺人索引、别名、标签/厂牌/类型统计（25 KB gzip）
+    data/albums.js    专辑列表：分片，按需加载（首片 12 帖，其余分片续传）
+    data/details.js   弹窗详情：简介、完整标题、网盘信息，点开专辑时加载
+    data/catalog.js   完整目录：滚动到目录区时加载
+
+首屏只传核心索引，专辑与目录随滚动/点击逐步补齐，手机端打开明显更快。
 """
 
 from __future__ import annotations
@@ -21,6 +26,21 @@ SKIP_ARTIST_RE = re.compile(
     re.I,
 )
 VIP_TEXT = "SSOSTVIP成员查看(搜搜原声微信公众号私信：赞助)"
+
+# 新碟列表（首屏）需要的字段：卡片展示 + 标签/类型/厂牌筛选
+LIST_FIELDS = (
+    "id", "no", "title", "artist", "artists", "cover",
+    "tags", "format", "year", "label", "release", "genres",
+)
+
+# 弹窗详情专属字段：按需加载
+DETAIL_FIELDS = (
+    "fullTitle", "summary", "drive", "singers", "composer",
+    "albumId", "genre", "style", "publisher", "language", "category",
+)
+
+# 专辑列表分片大小
+ALBUM_CHUNK = 200
 
 
 def build_artist_index(posts: list[dict], catalog: list[dict], letter_fn) -> list[dict]:
@@ -41,6 +61,22 @@ def build_artist_index(posts: list[dict], catalog: list[dict], letter_fn) -> lis
     return items
 
 
+def build_counts(posts: list[dict]) -> dict[str, dict[str, int]]:
+    """构建期统计标签 / 厂牌 / 类型，前端直接用，无需遍历全部专辑。"""
+    tags: dict[str, int] = {}
+    labels: dict[str, int] = {}
+    genres: dict[str, int] = {}
+    for p in posts:
+        for t in p.get("tags") or []:
+            tags[t] = tags.get(t, 0) + 1
+        label = str(p.get("label") or "").strip()
+        if label:
+            labels[label] = labels.get(label, 0) + 1
+        for g in p.get("genres") or []:
+            genres[g] = genres.get(g, 0) + 1
+    return {"tagCounts": tags, "labelCounts": labels, "genreCounts": genres}
+
+
 def trim_drive(drive: dict) -> dict:
     """会员专享条目只存标记，文字由前端统一渲染。"""
     drive = drive or {}
@@ -54,32 +90,24 @@ def trim_drive(drive: dict) -> dict:
 
 
 def trim_post(p: dict) -> dict:
-    """新碟条目瘦身：去掉 URL 冗余、外链封面源、时间戳等，前端用 id 拼链接。"""
-    return {
-        "id": p.get("id", ""),
-        "no": p.get("no", ""),
-        "title": p.get("title", ""),
-        "fullTitle": p.get("fullTitle", ""),
-        "artist": p.get("artist", ""),
-        "artists": p.get("artists") or [],
-        "cover": p.get("cover", ""),
-        "tags": p.get("tags") or [],
-        "format": p.get("format", ""),
-        "year": p.get("year", ""),
-        "label": p.get("label", ""),
-        "summary": (p.get("summary") or "")[:160],
-        "composer": p.get("composer", ""),
-        "albumId": p.get("albumId", ""),
-        "genre": p.get("genre", ""),
-        "genres": p.get("genres") or [],
-        "style": p.get("style", ""),
-        "publisher": p.get("publisher", ""),
-        "release": p.get("release", ""),
-        "language": p.get("language", ""),
-        "category": p.get("category", ""),
-        "singers": p.get("singers") or [],
-        "drive": trim_drive(p.get("drive") or {}),
-    }
+    """新碟列表条目：只保留卡片与筛选需要的字段。"""
+    out = {}
+    for key in LIST_FIELDS:
+        out[key] = p.get(key, "") if key != "genres" else (p.get("genres") or [])
+    return out
+
+
+def trim_detail(p: dict) -> dict:
+    """弹窗详情条目。"""
+    out = {}
+    for key in DETAIL_FIELDS:
+        if key == "drive":
+            out[key] = trim_drive(p.get("drive") or {})
+        elif key == "summary":
+            out[key] = (p.get("summary") or "")[:220]
+        else:
+            out[key] = p.get(key, "") if key != "singers" else (p.get("singers") or [])
+    return out
 
 
 def trim_catalog(c: dict) -> dict:
@@ -98,30 +126,53 @@ def trim_catalog(c: dict) -> dict:
     }
 
 
+def dumps(obj) -> str:
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
 def write_site_files(
     payload: dict, out_dir: Path, letter_fn, artist_index: list[dict] | None = None
-) -> tuple[Path, Path]:
-    """输出 data/site.js 与 data/catalog.js。"""
+) -> tuple[Path, Path, Path, Path]:
+    """输出 data/site.js、data/albums.js、data/details.js 与 data/catalog.js。"""
     posts = payload.get("posts", [])
     catalog = payload.get("catalog", [])
     meta = payload.get("meta", {})
 
-    site = {
+    # 1) 首屏核心：索引与统计，不含专辑列表
+    meta = dict(meta)
+    meta["albumChunks"] = max(1, (len(posts) + ALBUM_CHUNK - 1) // ALBUM_CHUNK)
+    core = {
         "meta": meta,
         "artists": artist_index if artist_index is not None else payload.get("artists", []),
         "artistAliases": payload.get("artistAliases", {}),
-        "posts": [trim_post(p) for p in posts],
     }
+    core.update(build_counts(posts))
     site_path = out_dir / "site.js"
-    site_path.write_text(
-        "window.SSOST_DATA=" + json.dumps(site, ensure_ascii=False) + ";\n", encoding="utf-8"
-    )
+    site_path.write_text("window.SSOST_DATA=" + dumps(core) + ";\n", encoding="utf-8")
 
+    # 2) 专辑列表分片：首片紧随首屏加载，其余在用户展开时续传
+    chunks: list[Path] = []
+    for idx in range(0, len(posts), ALBUM_CHUNK):
+        part = posts[idx: idx + ALBUM_CHUNK]
+        name = "albums.js" if idx == 0 else f"albums{idx // ALBUM_CHUNK}.js"
+        path = out_dir / name
+        path.write_text(
+            "window.SSOST_ALBUMS=(window.SSOST_ALBUMS||[]).concat("
+            + dumps([trim_post(p) for p in part])
+            + ");\n",
+            encoding="utf-8",
+        )
+        chunks.append(path)
+
+    # 3) 弹窗详情
+    details = {str(p.get("id", "")): trim_detail(p) for p in posts}
+    details_path = out_dir / "details.js"
+    details_path.write_text("window.SSOST_DETAILS=" + dumps(details) + ";\n", encoding="utf-8")
+
+    # 4) 完整目录
     catalog_path = out_dir / "catalog.js"
     catalog_path.write_text(
-        "window.SSOST_CATALOG="
-        + json.dumps([trim_catalog(c) for c in catalog], ensure_ascii=False)
-        + ";\n",
+        "window.SSOST_CATALOG=" + dumps([trim_catalog(c) for c in catalog]) + ";\n",
         encoding="utf-8",
     )
-    return site_path, catalog_path
+    return site_path, chunks[0], details_path, catalog_path

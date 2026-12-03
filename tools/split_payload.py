@@ -27,9 +27,13 @@ def main() -> int:
     catalog = payload.get("catalog", [])
     index = build_artist_index(posts, catalog, artist_letter)
     payload["artists"] = index
-    site_path, catalog_path = write_site_files(payload, ROOT / "data", artist_letter, index)
+    site_path, albums_path, details_path, catalog_path = write_site_files(
+        payload, ROOT / "data", artist_letter, index
+    )
     print(f"✓ {site_path.name}：{site_path.stat().st_size/1024:.0f} KB"
-          f"（{len(posts)} 帖 / {len(index)} 位艺人）")
+          f"（{len(index)} 位艺人 + 标签/厂牌/类型统计）")
+    print(f"✓ {albums_path.name}：{albums_path.stat().st_size/1024:.0f} KB（专辑列表首片）")
+    print(f"✓ {details_path.name}：{details_path.stat().st_size/1024:.0f} KB（弹窗详情）")
     print(f"✓ {catalog_path.name}：{catalog_path.stat().st_size/1024:.0f} KB（{len(catalog)} 条目录）")
     return 0
 

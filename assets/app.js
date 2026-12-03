@@ -3,13 +3,36 @@
   "use strict";
 
   var DATA = window.SSOST_DATA || { posts: [], catalog: [], meta: {} };
-  var posts = DATA.posts || [];
-  var catalog = DATA.catalog || [];
+  var posts = window.SSOST_ALBUMS || [];
+  var catalog = window.SSOST_CATALOG || [];
   var catalogLoaded = !!(DATA.catalog && DATA.catalog.length);
+  var albumChunk = 1;          /* 已加载的专辑分片数 */
+  var albumChunksTotal = (DATA.meta && DATA.meta.albumChunks) || 1;
+  var albumsLoading = false;
   var ARTIST_LETTERS = DATA.artistLetters || {};
   var LETTER_BY_ARTIST = {};
   (DATA.artists || []).forEach(function (a) { if (a.letter) LETTER_BY_ARTIST[a.name] = a.letter; });
   var ARTIST_ALIASES = DATA.artistAliases || {};
+  var DETAILS = window.SSOST_DETAILS || null;
+  var detailsRequested = false;
+
+  /* 弹窗详情按需加载：首次点开专辑时下载 details.js，之后直接读缓存 */
+  function loadDetails(cb) {
+    if (DETAILS) { cb(); return; }
+    if (detailsRequested) { return; }
+    detailsRequested = true;
+    var s = document.createElement("script");
+    s.src = "data/details.js";
+    s.onload = function () {
+      DETAILS = window.SSOST_DETAILS || {};
+      cb();
+    };
+    s.onerror = function () {
+      DETAILS = {};
+      cb();
+    };
+    document.head.appendChild(s);
+  }
 
   var $ = function (id) { return document.getElementById(id); };
   var esc = function (s) {
@@ -48,7 +71,7 @@
   };
 
   /* 手机端：先显示 5 排（双列瀑布流 × 5 排 = 10 张），点「显示全部」再展开 */
-  var BASE_LIMIT = { artist: 24, album: 24, label: 24, genre: 24 };
+  var BASE_LIMIT = { artist: 24, album: 12, label: 24, genre: 24 };
   var MOBILE_ROWS = 5, MOBILE_COLS = 2;
   function isMobile() {
     return window.matchMedia("(max-width: 620px)").matches;
@@ -128,27 +151,37 @@
   }
 
   function buildLabels() {
-    var map = {};
-    posts.forEach(function (p) {
-      var name = String(p.label || "").trim();
-      if (!name) return;
-      map[name] = (map[name] || 0) + 1;
-    });
+    var map = DATA.labelCounts || null;
+    if (!map) {
+      map = {};
+      posts.forEach(function (p) {
+        var name = String(p.label || "").trim();
+        if (!name) return;
+        map[name] = (map[name] || 0) + 1;
+      });
+    }
     labels = Object.keys(map).map(function (k) { return { name: k, count: map[k] }; })
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "en"); });
   }
 
   function buildTags() {
+    if (DATA.tagCounts) {
+      Object.keys(DATA.tagCounts).forEach(function (t) { tagCounts[t] = DATA.tagCounts[t]; });
+      return;
+    }
     posts.forEach(function (p) {
       (p.tags || []).forEach(function (t) { tagCounts[t] = (tagCounts[t] || 0) + 1; });
     });
   }
 
   function buildGenres() {
-    var map = {};
-    posts.forEach(function (p) {
-      (p.genres || []).forEach(function (g) { map[g] = (map[g] || 0) + 1; });
-    });
+    var map = DATA.genreCounts || null;
+    if (!map) {
+      map = {};
+      posts.forEach(function (p) {
+        (p.genres || []).forEach(function (g) { map[g] = (map[g] || 0) + 1; });
+      });
+    }
     genres = Object.keys(map).map(function (k) { return { name: k, count: map[k] }; })
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "zh"); });
   }
@@ -232,6 +265,11 @@
     writeHash();
     renderArtists(); renderLabels(); renderFilters(); renderGenres();
     renderAlbums(); updateAlbumsHint();
+    /* 有实际筛选条件时，把剩余分片补齐，保证筛选结果覆盖全站 */
+    var filtering = state.artist || state.label || state.tags.length || state.genre;
+    if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
+      loadNextAlbumChunk(function () { applyAllFilters(); });
+    }
   }
   function selectArtist(name) {
     state.artist = state.artist === name ? "" : name;
@@ -334,12 +372,60 @@
       return true;
     });
   }
+  /* 专辑列表分片续传：用户展开「加载更多」时才拉下一片 */
+  function loadNextAlbumChunk(cb) {
+    if (albumsLoading || albumChunk >= albumChunksTotal) { if (cb) cb(); return; }
+    albumsLoading = true;
+    var n = albumChunk;
+    albumChunk += 1;
+    var s = document.createElement("script");
+    s.src = "data/albums" + (n === 1 ? "" : n) + ".js";
+    s.onload = function () {
+      posts = window.SSOST_ALBUMS || posts;
+      albumsLoading = false;
+      if (cb) cb();
+    };
+    s.onerror = function () {
+      albumChunk = n; albumsLoading = false;
+      if (cb) cb();
+    };
+    document.head.appendChild(s);
+  }
+
+  /* 封面懒加载：只有滚动到视口附近才真正发起图片请求，避免首屏一次拉二十多张 */
+  var coverObserver = null;
+  function ensureCoverObserver() {
+    if (coverObserver || !("IntersectionObserver" in window)) return coverObserver;
+    coverObserver = new IntersectionObserver(function (entries) {
+      entries.forEach(function (e) {
+        if (!e.isIntersecting) return;
+        var img = e.target;
+        var src = img.getAttribute("data-src");
+        if (src) { img.src = src; img.removeAttribute("data-src"); }
+        coverObserver.unobserve(img);
+      });
+    }, { rootMargin: "400px 0px" });
+    return coverObserver;
+  }
   function coverHtml(item) {
     var fallback = '<div class="cover-fallback" style="display:none">' + esc((item.artist || "原声").slice(0, 8)) + "</div>";
     if (item.cover) {
-      return '<img src="' + esc(item.cover) + '" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' + fallback;
+      return '<img data-src="' + esc(item.cover) + '" alt="" decoding="async" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' + fallback;
     }
     return '<div class="cover-fallback">原声<br>收藏</div>';
+  }
+  function bindCovers(root) {
+    var imgs = (root || document).querySelectorAll("img[data-src]");
+    if (!imgs.length) return;
+    var io = ensureCoverObserver();
+    if (!io) {
+      Array.prototype.forEach.call(imgs, function (img) {
+        img.src = img.getAttribute("data-src");
+        img.removeAttribute("data-src");
+      });
+      return;
+    }
+    Array.prototype.forEach.call(imgs, function (img) { io.observe(img); });
   }
   function albumBadge(p) {
     var tags = (p.tags || []).map(tlabel);
@@ -348,18 +434,28 @@
   function renderAlbums() {
     var list = filteredPosts();
     var shown = list.slice(0, state.albumLimit);
-    $("albumGrid").innerHTML = shown.length ? shown.map(function (p) {
+    if (!shown.length) {
+      var pending = albumChunk < albumChunksTotal;
+      $("albumGrid").innerHTML = pending
+        ? '<div class="album-empty">正在载入专辑列表…</div>'
+        : '<div class="album-empty">当前条件下没有专辑，试试清除筛选</div>';
+      $("albumMore").hidden = !pending;
+      return;
+    }
+    $("albumGrid").innerHTML = shown.map(function (p) {
       var badge = albumBadge(p);
       return '<article class="album-card" data-id="' + esc(p.id) + '">' +
         '<div class="album-cover">' + coverHtml(p) + '<span class="album-badge" title="' + esc(badge) + '">' + esc(badge) + "</span></div>" +
         '<div class="album-body"><div class="album-title">' + esc(p.title) + "</div>" +
         '<div class="album-artist">' + esc(p.artist || "原声带") + "</div>" +
         '<div class="album-meta"><span>' + esc(p.year || p.release || "—") + "</span><span>" + esc(p.label || "—") + "</span></div></div></article>";
-    }).join("") : '<div class="album-empty">当前条件下没有专辑，试试清除筛选</div>';
+    }).join("");
     Array.prototype.forEach.call($("albumGrid").querySelectorAll(".album-card"), function (card) {
       card.addEventListener("click", function () { openModal(card.getAttribute("data-id")); });
     });
-    $("albumMore").hidden = list.length <= state.albumLimit;
+    bindCovers($("albumGrid"));
+    var hasMore = list.length > state.albumLimit || albumChunk < albumChunksTotal;
+    $("albumMore").hidden = !hasMore;
     $("albumMore").innerHTML = "加载更多专辑（还有 " + Math.max(0, list.length - state.albumLimit) + " 张） <span aria-hidden=\"true\">↓</span>";
   }
   function updateAlbumsHint() {
@@ -381,36 +477,50 @@
   function openModal(id) {
     var p = posts.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
-    $("modalTitle").textContent = p.fullTitle || p.title || "";
+    /* 详情字段（简介 / 完整标题 / 网盘）在首次点开时按需加载 */
+    if (!DETAILS) {
+      $("modalTitle").textContent = p.title || "";
+      $("detailModal").hidden = false;
+      document.body.style.overflow = "hidden";
+      loadDetails(function () { renderModal(p); });
+      return;
+    }
+    renderModal(p);
+  }
+
+  function renderModal(p) {
+    var det = (DETAILS && DETAILS[p.id]) || {};
+    $("modalTitle").textContent = det.fullTitle || p.title || "";
     $("modalKicker").textContent = (p.tags || []).map(tlabel).join(" · ") || "ALBUM";
     $("modalCover").innerHTML = coverHtml(p);
+    bindCovers($("modalCover"));
     var genreChips = (p.genres && p.genres.length)
       ? p.genres.map(function (g) { return '<span class="genre-chip">' + esc(g) + "</span>"; }).join("")
       : "";
     var rows = [
       ["艺人 Artist", p.artists && p.artists.length ? p.artists.join(" / ") : p.artist],
-      ["作曲 Composer", p.composer],
+      ["作曲 Composer", det.composer],
       ["品牌 Label", p.label],
-      ["编号 ID", p.albumId],
-      ["类型 Genre", p.genre || (p.genres || []).join("; ")],
-      ["专辑风格 Style", p.style],
-      ["出版 Publisher", p.publisher],
+      ["编号 ID", det.albumId],
+      ["类型 Genre", det.genre || (p.genres || []).join("; ")],
+      ["专辑风格 Style", det.style],
+      ["出版 Publisher", det.publisher],
       ["发布 Release", p.release],
       ["格式 Format", p.format],
-      ["语种 Language", p.language],
-      ["类别 Category", p.category]
+      ["语种 Language", det.language],
+      ["类别 Category", det.category]
     ];
-    if (p.singers && p.singers.length) rows.push(["演唱 / 演奏", p.singers.join("、")]);
+    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", det.singers.join("、")]);
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || String(r[1]).length > 38) ? " wide" : "";
       var value = r[0] === "类型 Genre" && genreChips ? genreChips : esc(r[1]);
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
     }).join("");
-    $("modalSummary").textContent = p.summary || "该专辑暂无简介，点击下方可前往论坛阅读完整内容。";
+    $("modalSummary").textContent = det.summary || "该专辑暂无简介，点击下方可前往论坛阅读完整内容。";
     $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
 
     // 城通网盘：有真实地址给链接，VIP 条目按文档文字提示展示
-    var drive = p.drive || {};
+    var drive = det.drive || {};
     var driveText = drive.vip
       ? "SSOSTVIP成员查看(搜搜原声微信公众号私信：赞助)"
       : String(drive.text || "").trim();
@@ -500,8 +610,9 @@
   }
 
   function initStats() {
-    var total = (DATA.meta && DATA.meta.catalogCount) || catalog.length;
-    var values = [posts.length, total, artists.length, "24h"];
+    /* 专辑总数用 meta 里的全量计数，分片只影响已加载的部分 */
+    var totalPosts = (DATA.meta && DATA.meta.postCount) || posts.length;
+    var values = [totalPosts, artists.length];
     Array.prototype.forEach.call($("heroStats").querySelectorAll("strong"), function (el, i) { el.textContent = values[i]; });
     var withCover = posts.filter(function (p) { return p.cover; });
     if (withCover.length) {
@@ -565,7 +676,17 @@
       state.expanded.genre = true; state.genreLimit += stepLimit("genre"); renderGenres();
     });
     $("albumMore").addEventListener("click", function () {
-      state.expanded.album = true; state.albumLimit += stepLimit("album"); renderAlbums();
+      state.expanded.album = true; state.albumLimit += stepLimit("album");
+      if (albumChunk < albumChunksTotal) {
+        $("albumMore").disabled = true;
+        $("albumMore").textContent = "正在载入…";
+        loadNextAlbumChunk(function () {
+          $("albumMore").disabled = false;
+          renderAlbums();
+        });
+      } else {
+        renderAlbums();
+      }
     });
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
     $("catalogFormat").addEventListener("change", function () {
@@ -576,10 +697,6 @@
     document.addEventListener("keydown", function (e) {
       if (e.key === "Escape" && !$("detailModal").hidden) closeModal();
       if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("heroSearch").focus(); }
-    });
-    Array.prototype.forEach.call(document.querySelectorAll(".quick-picks button"), function (btn) {
-      var tag = btn.getAttribute("data-tag");
-      btn.addEventListener("click", function () { $("heroSearch").value = tlabel(tag); globalSearch(tag); });
     });
     $("heroSearchForm").addEventListener("submit", function (e) { e.preventDefault(); globalSearch($("heroSearch").value.trim()); });
     var wechatBtn = $("wechatToggle");
@@ -662,8 +779,6 @@
     catalogLoaded = catalog.length > 0;
     buildFormats();
     renderCatalog();
-    var stats = $("heroStats").querySelectorAll("strong");
-    if (stats[1]) stats[1].textContent = catalog.length || (DATA.meta && DATA.meta.catalogCount) || 0;
   };
 
   function boot() {
@@ -671,8 +786,20 @@
     applyViewportLimits();
     document.body.classList.remove("is-loading");
     if (!posts.length && !catalog.length) {
-      $("albumGrid").innerHTML = '<div class="album-empty">数据尚未生成。请先运行 <code>python tools/fetch_posts.py</code>，再刷新本页。</div>';
-      $("artistGrid").innerHTML = '<div class="artist-empty">等待数据同步…</div>';
+      /* 数据没到位：给出可重试的友好提示，而不是开发者文案 */
+      var tip = $("bootTip");
+      if (tip) {
+        tip.classList.add("boot-error");
+        var msg = $("bootMsg");
+        if (msg) msg.innerHTML = '数据没有加载成功，请检查网络后重试。<br><a href="" id="bootRetry2" style="color:var(--gold)">重新加载页面</a>';
+        var r2 = document.getElementById("bootRetry2");
+        if (r2) r2.addEventListener("click", function (e) { e.preventDefault(); location.reload(); });
+        tip.style.opacity = "1";
+        tip.style.visibility = "visible";
+        tip.style.pointerEvents = "auto";
+      }
+      $("albumGrid").innerHTML = '<div class="album-empty">数据加载中，请稍候…</div>';
+      $("artistGrid").innerHTML = '<div class="artist-empty">数据加载中，请稍候…</div>';
       return;
     }
     buildArtists(); buildLabels(); buildTags(); buildGenres(); buildFormats();

@@ -1041,15 +1041,17 @@ def main() -> None:
     }
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
 
-    # 站点数据包：首屏 site.js + 延迟加载 catalog.js
+    # 站点数据包：首屏 site.js + 按需 details.js + 延迟加载 catalog.js
     artist_index = build_artist_index(posts, catalog, artist_letter)
     payload["artists"] = artist_index
-    site_path, catalog_path = write_site_files(
+    site_path, albums_path, details_path, catalog_path = write_site_files(
         payload, out.parent, artist_letter, artist_index
     )
     print(f"已写入 {out}：{len(posts)} 个主题，{len(catalog)} 条目录")
-    print(f"已写入 {site_path}（{site_path.stat().st_size/1024:.0f} KB）与 {catalog_path}"
-          f"（{catalog_path.stat().st_size/1024:.0f} KB）")
+    print(f"已写入 {site_path.name}（{site_path.stat().st_size/1024:.0f} KB）、"
+          f"{albums_path.name}（{albums_path.stat().st_size/1024:.0f} KB）、"
+          f"{details_path.name}（{details_path.stat().st_size/1024:.0f} KB）"
+          f"与 {catalog_path.name}（{catalog_path.stat().st_size/1024:.0f} KB）")
 
 
 if __name__ == "__main__":

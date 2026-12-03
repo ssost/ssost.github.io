@@ -37,7 +37,7 @@ jobs:
         run: |
           git config user.name "ssost-bot"
           git config user.email "ssost-bot@users.noreply.github.com"
-          git add data/posts.json data/site.js data/catalog.js data/catalog_meta.json data/tencent_ref.json data/catalog_urls.json data/catalog_titles.json assets/covers assets/logo.png
+          git add data/posts.json data/site.js data/albums*.js data/details.js data/catalog.js data/catalog_meta.json data/tencent_ref.json data/catalog_urls.json data/catalog_titles.json assets/covers assets/logo.png
           if git diff --cached --quiet; then
             echo "数据没有变化，跳过提交"
           else

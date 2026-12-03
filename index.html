@@ -4,15 +4,26 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>搜搜原声 SSOST · 原声音乐资料库</title>
-<meta name="description" content="搜搜原声 SSOST 原声音乐资料库：影视、游戏、动漫、舞台与纪录片原声，支持按艺人、厂牌、论坛标签检索，直达论坛原贴。">
+<meta name="description" content="搜搜原声 SSOST 原声音乐资料库：影视、游戏、动漫、舞台与纪录片原声音乐，收录 1300+ 张专辑，按艺人、厂牌、类型与论坛标签浏览。">
 <meta property="og:title" content="搜搜原声 SSOST · 原声音乐资料库">
-<meta property="og:description" content="按艺人、厂牌与论坛标签检索原声音乐。">
+<meta property="og:description" content="影视、游戏、动漫、舞台与纪录片原声音乐资料库。">
 <meta property="og:type" content="website">
 <link rel="icon" type="image/png" href="assets/logo.png">
 <link rel="apple-touch-icon" href="assets/logo.png">
 <link rel="stylesheet" href="assets/style.css">
+<link rel="preload" href="data/site.js" as="script">
+<link rel="preload" href="data/albums.js" as="script">
+<link rel="preload" href="assets/app.js" as="script">
+<link rel="dns-prefetch" href="https://ssost.freeflarum.com">
 </head>
 <body class="is-loading">
+<div class="boot" id="bootTip" role="status" aria-live="polite">
+  <div class="boot-card">
+    <span class="boot-spin" aria-hidden="true"></span>
+    <strong>正在载入原声资料库…</strong>
+    <p id="bootMsg">首次访问需要下载专辑与艺人索引，请稍候片刻</p>
+  </div>
+</div>
 <div class="grain" aria-hidden="true"></div>
 
 <header class="topbar">
@@ -40,18 +51,15 @@
       <div class="hero-copy">
         <div class="eyebrow"><span class="dot"></span> ORIGINAL SOUNDTRACK ARCHIVE</div>
         <h1>让每一段旋律<br><em>回到它的画面</em></h1>
-        <p class="hero-lead">搜搜原声 SSOST · 影视、游戏、动漫、舞台与纪录片原声资料库。<br>按艺人、厂牌与论坛标签检索，一键抵达论坛原贴。</p>
+        <p class="hero-lead">搜搜原声 SSOST · 影视、游戏、动漫、舞台与纪录片原声资料库。</p>
         <form class="hero-search" id="heroSearchForm" role="search">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
           <input id="heroSearch" type="search" autocomplete="off" placeholder="搜索艺人、厂牌、专辑或论坛标签，例如：谭旋 / Hans Zimmer / 无损 / 华语" aria-label="搜索艺人、厂牌、专辑或论坛标签">
           <button type="submit">检索 <span aria-hidden="true">→</span></button>
         </form>
-        <div class="quick-picks">
-          <span>热门标签</span>
-          <button type="button" data-tag="Lossless">无损</button>
-          <button type="button" data-tag="hi-res">Hi-Res</button>
-          <button type="button" data-tag="Movies&TV">影视</button>
-          <button type="button" data-tag="Chinese">华语</button>
+        <div class="hero-stats" id="heroStats">
+          <div class="hero-stat"><strong>—</strong><span>收录专辑</span></div>
+          <div class="hero-stat"><strong>—</strong><span>登记艺人</span></div>
         </div>
       </div>
       <div class="hero-art" aria-hidden="true">
@@ -65,19 +73,12 @@
         <div class="orbit orbit-2"></div>
       </div>
     </div>
-    <div class="hero-stats" id="heroStats">
-      <div><strong>—</strong><span>收录专辑</span></div>
-      <div><strong>—</strong><span>目录条目</span></div>
-      <div><strong>—</strong><span>登记艺人</span></div>
-      <div><strong>24h</strong><span>自动同步</span></div>
-    </div>
   </section>
 
   <section class="section" id="artists">
     <div class="sec-head">
       <div>
-        <div class="kicker">01 · ARTIST INDEX</div>
-        <h2>艺人</h2>
+        <h2>艺人<span class="sec-en">ARTIST INDEX</span></h2>
         <p>中文按首字拼音归入 A–Z（如徐嘉良 → X），纯韩文等归入「#」</p>
       </div>
       <div class="sec-tools">
@@ -95,8 +96,7 @@
   <section class="section" id="albums">
     <div class="sec-head">
       <div>
-        <div class="kicker">02 · LATEST RELEASES</div>
-        <h2>新碟</h2>
+        <h2>新碟<span class="sec-en">LATEST RELEASES</span></h2>
         <p id="albumsHint">来自论坛的最新原声专辑，可按发帖标签归类筛选</p>
       </div>
       <div class="filters" id="albumFilters"></div>
@@ -108,8 +108,7 @@
   <section class="section" id="labels">
     <div class="sec-head">
       <div>
-        <div class="kicker">03 · RECORD LABELS</div>
-        <h2>厂牌</h2>
+        <h2>厂牌<span class="sec-en">RECORD LABELS</span></h2>
         <p>按唱片公司浏览收录作品，点击厂牌筛选新碟</p>
       </div>
       <div class="sec-tools">
@@ -126,8 +125,7 @@
   <section class="section" id="genres">
     <div class="sec-head">
       <div>
-        <div class="kicker">04 · GENRE TAGS</div>
-        <h2>类型</h2>
+        <h2>类型<span class="sec-en">GENRE TAGS</span></h2>
         <p>按帖子正文的「类型Genre / 类型」归类（专辑风格另计），点击卡片筛选新碟</p>
       </div>
       <div class="sec-tools">
@@ -144,8 +142,7 @@
   <section class="section" id="catalog">
     <div class="sec-head">
       <div>
-        <div class="kicker">05 · FULL CATALOG</div>
-        <h2>目录</h2>
+        <h2>目录<span class="sec-en">FULL CATALOG</span></h2>
         <p>覆盖论坛全部主题贴，按编号倒序排列；艺人与格式取自帖子完整标题，点 ↗ 直达原帖</p>
       </div>
       <div class="sec-tools">
@@ -217,6 +214,7 @@
 <div class="toast" id="toast" hidden></div>
 
 <script src="data/site.js" defer></script>
+<script src="data/albums.js" defer></script>
 <script src="assets/app.js" defer></script>
 <script>
 /* 完整目录较重，等首屏渲染完再异步加载，不阻塞打开速度 */
@@ -249,6 +247,21 @@
   else setTimeout(nearCatalog, 1200);
   /* 兜底：3 秒后无论如何都把目录补上，避免个别浏览器不触发观察器 */
   setTimeout(loadCatalog, 3000);
+})();
+</script>
+<script>
+/* 首屏数据若迟迟未到达，提示用户刷新重试 */
+(function () {
+  var tip = document.getElementById("bootTip");
+  var msg = document.getElementById("bootMsg");
+  setTimeout(function () {
+    if (!document.body.classList.contains("is-loading")) return;
+    if (msg) {
+      msg.innerHTML = '网络似乎较慢，数据仍在加载中。若长时间空白，<a href="" id="bootRetry" style="color:var(--gold)">点击重新加载</a>';
+      var r = document.getElementById("bootRetry");
+      if (r) r.addEventListener("click", function (e) { e.preventDefault(); location.reload(); });
+    }
+  }, 8000);
 })();
 </script>
 </body>

@@ -154,13 +154,6 @@ h1 em {
   background: linear-gradient(135deg, var(--gold), var(--gold-2)); color: #15171d; white-space: nowrap;
 }
 .hero-search button:hover { filter: brightness(1.08); }
-.quick-picks { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-top: 20px; }
-.quick-picks span { color: var(--muted); font-size: 11px; margin-right: 4px; }
-.quick-picks button {
-  border: 1px solid var(--line); background: transparent; color: var(--text-2);
-  border-radius: 999px; padding: 6px 13px; font-size: 11px; transition: .2s;
-}
-.quick-picks button:hover { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
 
 .hero-art { position: relative; display: grid; place-items: center; height: 400px; }
 .vinyl {
@@ -204,18 +197,28 @@ html[data-theme="light"] .vinyl {
 .orbit-2 { width: 460px; height: 460px; opacity: .45; }
 
 .hero-stats {
-  position: relative; max-width: var(--max); margin: 0 auto; padding: 0 24px 26px;
-  display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px;
+  display: inline-flex; align-items: center; gap: 10px; margin-top: 18px;
+  padding: 7px 6px; border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface); flex-wrap: wrap;
 }
-.hero-stats > div { border-top: 1px solid var(--line); padding-top: 18px; }
-.hero-stats strong { display: block; font-size: 25px; letter-spacing: -.02em; color: var(--gold); }
-.hero-stats span { display: block; font-size: 11px; color: var(--muted); margin-top: 5px; letter-spacing: .08em; }
+.hero-stats .hero-stat {
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 2px 14px;
+}
+.hero-stats .hero-stat + .hero-stat { border-left: 1px solid var(--line); }
+.hero-stats strong { font-size: 17px; letter-spacing: -.01em; color: var(--gold); font-weight: 760; }
+.hero-stats span { font-size: 11px; color: var(--muted); letter-spacing: .06em; }
 
 /* 通用区块 */
 .section { max-width: var(--max); margin: 0 auto; padding: 40px 24px; }
 .sec-head { display: flex; justify-content: space-between; align-items: flex-end; gap: 18px; margin-bottom: 18px; flex-wrap: wrap; }
-.kicker { font-size: 10px; letter-spacing: .22em; font-weight: 700; color: var(--gold); }
-.sec-head h2 { margin: 9px 0 7px; font-size: 31px; letter-spacing: -.025em; font-weight: 730; }
+.sec-head h2 {
+  margin: 0 0 7px; font-size: 29px; letter-spacing: -.025em; font-weight: 730;
+  display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap;
+}
+.sec-head h2 .sec-en {
+  font-size: 11px; letter-spacing: .18em; font-weight: 700; color: var(--gold);
+  text-transform: uppercase; opacity: .82; white-space: nowrap;
+}
 .sec-head p { margin: 0; color: var(--muted); font-size: 13px; }
 .sec-tools { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; }
 .search-box {
@@ -377,6 +380,28 @@ html[data-theme="light"] .vinyl {
 .footer { border-top: 1px solid var(--line); padding: 34px 24px 40px; text-align: center; }
 .footer-inner { max-width: 860px; margin: 0 auto; }
 
+/* 首屏加载提示层 */
+.boot {
+  position: fixed; inset: 0; z-index: 90; display: grid; place-items: center;
+  background: var(--bg); transition: opacity .45s ease, visibility .45s;
+}
+body:not(.is-loading) .boot { opacity: 0; visibility: hidden; pointer-events: none; }
+.boot-card {
+  display: grid; justify-items: center; gap: 12px; text-align: center;
+  padding: 34px 40px; border: 1px solid var(--line); border-radius: 18px;
+  background: var(--surface); box-shadow: var(--shadow); max-width: 320px;
+}
+.boot-card strong { font-size: 14px; font-weight: 650; letter-spacing: .02em; }
+.boot-card p { margin: 0; font-size: 11px; line-height: 1.8; color: var(--muted); }
+.boot.boot-error .boot-card { border-color: var(--gold); }
+.boot.boot-error .boot-spin { animation: none; border-top-color: var(--gold); opacity: .4; }
+.boot-spin {
+  width: 26px; height: 26px; border-radius: 50%;
+  border: 2px solid var(--line-strong); border-top-color: var(--gold);
+  animation: boot-spin .85s linear infinite;
+}
+@keyframes boot-spin { to { transform: rotate(360deg); } }
+
 /* 首屏数据加载提示 */
 body.is-loading .topbar::after {
   content: ""; position: absolute; left: 0; right: 0; bottom: -1px; height: 2px;
@@ -505,13 +530,15 @@ body.is-loading .genre-grid { opacity: .3; }
 }
 
 @media (max-width: 900px) {
-  .hero-inner { grid-template-columns: 1fr; padding-top: 34px; gap: 8px; }
-  .hero-art { height: 300px; order: -1; }
-  .vinyl { width: 250px; height: 250px; }
-  .floating-cover { width: 140px; height: 140px; }
-  .orbit-1 { width: 300px; height: 300px; }
-  .orbit-2 { width: 350px; height: 350px; }
-  .hero-stats { grid-template-columns: repeat(2, 1fr); gap: 20px; }
+  .hero-inner { grid-template-columns: 1fr; padding-top: 30px; gap: 4px; }
+  /* 手机端：文案优先，装饰缩小并下移，首屏更快看到内容 */
+  .hero-art { height: 190px; order: 1; margin-top: 6px; }
+  .vinyl { width: 168px; height: 168px; }
+  .floating-cover { width: 96px; height: 96px; }
+  .orbit-1 { width: 200px; height: 200px; }
+  .orbit-2 { width: 232px; height: 232px; }
+  h1 { margin: 16px 0 14px; }
+  .hero-lead { margin-bottom: 20px; }
   .sec-head { align-items: flex-start; }
   .sec-tools { align-items: flex-start; }
   .letters { justify-content: flex-start; }
@@ -522,14 +549,30 @@ body.is-loading .genre-grid { opacity: .3; }
   .modal-cover { max-width: 240px; margin: 0 auto; }
 }
 @media (max-width: 620px) {
-  /* 手机端：艺人 / 新碟 / 厂牌 改为双列瀑布流 */
-  .artist-grid, .album-grid, .chip-grid {
+  /* 手机端：艺人 / 厂牌 / 类型 用双列瀑布流 */
+  .artist-grid, .chip-grid {
     display: block; column-count: 2; column-gap: 12px;
   }
-  .artist-grid > *, .album-grid > *, .chip-grid > * {
+  .artist-grid > *, .chip-grid > * {
     break-inside: avoid; -webkit-column-break-inside: avoid;
     margin: 0 0 12px; display: inline-block; width: 100%;
   }
+  /* 新碟：等高对齐网格，保证左右两列平行对称 */
+  .album-grid {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px; align-items: stretch;
+  }
+  .album-card { display: flex; flex-direction: column; height: 100%; }
+  .album-body { flex: 1; display: flex; flex-direction: column; padding: 11px 12px 13px; }
+  .album-title {
+    min-height: 38px; font-size: 12px; line-height: 1.5;
+    -webkit-line-clamp: 2; line-clamp: 2;
+  }
+  .album-artist { margin-top: 7px; font-size: 10.5px; }
+  .album-meta { margin-top: auto; padding-top: 7px; font-size: 9.5px; gap: 6px; }
+  .album-meta span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .album-meta span:last-child { max-width: 58%; text-align: right; }
+  .album-badge { top: 6px; left: 6px; right: 6px; font-size: 8.5px; padding: 3px 6px; }
   .artist-card { padding: 16px 10px 14px; }
   .artist-avatar { width: 54px; height: 54px; font-size: 18px; }
   .chip-card { padding: 12px 13px; gap: 10px; }
@@ -569,13 +612,15 @@ body.is-loading .genre-grid { opacity: .3; }
   .hero-search input { width: 100%; flex-basis: 100%; }
   .hero-search button { width: 100%; }
   .artist-grid { grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); }
-  .album-grid { grid-template-columns: repeat(auto-fill, minmax(158px, 1fr)); gap: 12px; }
   .genre-grid { column-count: 2; }
   .catalog-table .col-link { display: none; }
   .footer { padding: 26px 18px 30px; }
   .foot-links { gap: 10px; }
   .foot-links > a, .foot-mail > a { padding: 6px 11px; }
   .foot-wechat-inner { flex-direction: column; text-align: center; padding: 18px; }
+  .hero-stats { margin-top: 14px; padding: 6px 4px; }
+  .hero-stats .hero-stat { padding: 2px 10px; }
+  .boot-card { padding: 26px 24px; max-width: 84vw; }
   .foot-wechat-inner img { width: 168px; height: 168px; }
   .foot-wechat-copy p { font-size: 11px; text-align: center; }
   .search-box { min-width: 100%; }
