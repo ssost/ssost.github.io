@@ -80,8 +80,13 @@ def cell_values(record: dict) -> dict[str, object]:
     return out
 
 
-def pick_drive(vals: dict[str, object]) -> dict[str, str]:
-    """取城通网盘信息：{'text': 显示文字, 'link': 链接（VIP 条目为空）}。"""
+def pick_drive(vals: dict[str, object]) -> dict[str, object]:
+    """取城通网盘信息。
+
+    统一形态：
+      有真实地址 → {"link": 地址, "text": ""}
+      会员专享   → {"vip": 1}（文字由前端统一渲染）
+    """
     for key in ("城通网盘", "城通网盘链接", "SSOSTVIP", "网盘链接"):
         raw = vals.get(key)
         if not raw:
@@ -91,14 +96,28 @@ def pick_drive(vals: dict[str, object]) -> dict[str, str]:
                 if isinstance(item, dict) and item.get("link"):
                     text = item.get("text", "")
                     # VIP 提示文字不带真实地址，按文字展示
-                    if "SSOSTVIP" in text or not text.lower().startswith("http"):
-                        return {"text": text, "link": ""}
+                    if "SSOSTVIP" in text:
+                        return {"link": "", "vip": 1}
+                    if not text.lower().startswith("http"):
+                        return {"link": "", "text": text}
                     return {"text": text, "link": item["link"]}
+                if isinstance(item, str) and item:
+                    return _drive_from_text(item)
         elif isinstance(raw, str) and raw:
-            if raw.lower().startswith("http"):
-                return {"text": raw, "link": raw}
-            return {"text": raw, "link": ""}
-    return {"text": "", "link": ""}
+            return _drive_from_text(raw)
+    return {"link": "", "text": ""}
+
+
+def _drive_from_text(text: str) -> dict[str, object]:
+    """纯文字的网盘单元格 → 统一形态。"""
+    text = text.strip()
+    if not text:
+        return {"link": "", "text": ""}
+    if text.startswith("SSOSTVIP"):
+        return {"link": "", "vip": 1}
+    if text.lower().startswith("http"):
+        return {"text": "", "link": text}
+    return {"link": "", "text": text}
 
 
 def parse_title(title: str) -> dict[str, str]:

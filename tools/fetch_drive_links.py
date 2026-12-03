@@ -2,14 +2,40 @@
 # -*- coding: utf-8 -*-
 """定时刷新腾讯文档《搜搜原声SSOST》里的城通网盘链接（GitHub Actions 用）。
 
-说明：
-  · GitHub Actions 无法调用 WorkBuddy 的腾讯文档 MCP，这里改用公开 HTTP 接口抓取；
-  · 若文档未开启「互联网可读」或网络不通，脚本会保留仓库里已有的快照并以 0 退出，
-    不会让同步任务失败（快照由 `python tools/fetch_tencent_ref.py` 在本机用 MCP 刷新）。
+背景
+----
+新碟详情弹窗里的「城通网盘下载」按钮与「SSOSTVIP成员查看」提示，都来自腾讯文档
+智能表格 DQnRNc0xUY1doE1Z 的「城通网盘链接」列，按专辑编号（[01030] / [T0001]）对应。
 
-用法：
-    python tools/fetch_drive_links.py            # 尝试刷新，失败则保留快照
+本脚本做两件事：
+  1. 拉取文档最新数据，按「编号 + 标题」双重校验后写入 data/tencent_ref.json；
+  2. 把网盘信息按编号同步到 data/posts.json 的每条新碟（弹窗据此渲染）。
+
+鉴权
+----
+腾讯文档的 dop-api 需要登录态。未配置时脚本会保留仓库内快照并以 0 退出，
+不会让同步任务失败。配置方式（二选一）：
+
+  A. 环境变量 TENCENT_DOCS_COOKIE —— 推荐
+     在 GitHub 仓库 Settings → Secrets and variables → Actions 里新增
+     Repository secret `TENCENT_DOCS_COOKIE`，值为文档所有者的登录 Cookie
+     （浏览器 F12 → Network → 任意 docs.qq.com 请求 → Request Headers 里的 Cookie）。
+     CI 里自动生效。
+
+  B. 本机定时任务：让 WorkBuddy 的腾讯文档 MCP 帮忙抓
+     python tools/fetch_tencent_ref.py        # 已装腾讯文档 MCP 插件时可用
+     该脚本会把 drive 字段一并写入 data/tencent_ref.json。
+     抓完再执行 python tools/fetch_drive_links.py --apply-only
+     把网盘信息同步到 posts.json（弹窗据此渲染），最后提交这两个文件。
+
+  无论哪种方式，抓取结果都按「编号 + 标题」双重校验：
+  编号对不上或标题不一致的条目会被跳过并打印出来，不会张冠李戴。
+
+用法
+----
+    python tools/fetch_drive_links.py            # 刷新（失败保留快照）
     python tools/fetch_drive_links.py --check    # 只看当前快照统计
+    python tools/fetch_drive_links.py --strict   # 拉取失败时返回非 0（用于手动排查）
 """
 
 from __future__ import annotations
@@ -19,21 +45,34 @@ import json
 import os
 import re
 import sys
+import urllib.error
 import urllib.request
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REF_PATH = ROOT / "data" / "tencent_ref.json"
+POSTS_PATH = ROOT / "data" / "posts.json"
 DOC_ID = "DQnRNc0xUY1doE1Z"
-UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+UA = (
+    "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
+    "(KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
+)
 
 NO_RE = re.compile(r"\[(\d{5}|T\d{3,4})\]")
 CT_RE = re.compile(r"https?://url\d+\.ctfile\.com/[^\s\"'<>\\]+")
 VIP_RE = re.compile(r"SSOSTVIP[^\"'<>\\]*")
+VIP_TEXT = "SSOSTVIP成员查看(搜搜原声微信公众号私信：赞助)"
 
 
-def fetch(url: str, timeout: int = 60) -> bytes:
-    headers = {"User-Agent": UA, "Accept": "*/*"}
+# ---------------------------------------------------------------- 抓取
+
+def fetch(url: str, timeout: int = 90) -> bytes:
+    headers = {
+        "User-Agent": UA,
+        "Accept": "application/json, text/plain, */*",
+        "Referer": f"https://docs.qq.com/smartsheet/{DOC_ID}",
+        "Origin": "https://docs.qq.com",
+    }
     cookie = os.environ.get("TENCENT_DOCS_COOKIE", "").strip()
     if cookie:
         headers["Cookie"] = cookie
@@ -41,6 +80,23 @@ def fetch(url: str, timeout: int = 60) -> bytes:
     with urllib.request.urlopen(req, timeout=timeout) as resp:
         return resp.read()
 
+
+def candidate_urls() -> list[str]:
+    """按优先级尝试的读取地址。"""
+    urls = [
+        # 智能表格主接口（需要 Cookie）
+        f"https://docs.qq.com/dop-api/opendoc?id={DOC_ID}&normal=1&outformat=1&noEscape=1",
+    ]
+    # 逐个工作表单独取，覆盖分表结构
+    for sheet in ("BB08J2", "tvoZCa", "tWVtbW"):
+        urls.append(
+            f"https://docs.qq.com/dop-api/opendoc?id={DOC_ID}&tab={sheet}"
+            f"&normal=1&outformat=1&noEscape=1"
+        )
+    return urls
+
+
+# ---------------------------------------------------------------- 解析
 
 def walk(node):
     """递归遍历 JSON，找出所有 dict。"""
@@ -53,44 +109,197 @@ def walk(node):
             yield from walk(item)
 
 
+def _extract_field(node: dict, names: tuple[str, ...]) -> object:
+    """从记录里取出指定名称的字段值（智能表格返回按字段名平铺或按 id 嵌套）。"""
+    for name in names:
+        if name in node:
+            return node[name]
+    return None
+
+
+def _normalize_cell(raw: object) -> tuple[str, str]:
+    """把单元格值统一成 (文字, 链接)。"""
+    text, link = "", ""
+    if isinstance(raw, str):
+        text = raw.strip()
+        link = text if text.lower().startswith("http") else ""
+    elif isinstance(raw, dict):
+        text = str(raw.get("text") or raw.get("title") or "").strip()
+        link = str(raw.get("link") or raw.get("url") or "").strip()
+    elif isinstance(raw, list):
+        for item in raw:
+            t, l = _normalize_cell(item)
+            if l and not link:
+                link = l
+            if t and not text:
+                text = t
+    return text, link
+
+
 def parse_rows(payload) -> dict[str, dict[str, str]]:
-    """从接口返回里提取 '编号 → {text, link}'。"""
+    """从接口返回里提取「编号 → {text, link, title}」。"""
     result: dict[str, dict[str, str]] = {}
     for node in walk(payload):
-        title = node.get("标题") or node.get("title")
+        title = _extract_field(node, ("标题", "title", "名称"))
         if not isinstance(title, str) or not NO_RE.search(title):
             continue
         no = NO_RE.search(title).group(1)
-        raw = (
-            node.get("城通网盘链接")
-            or node.get("城通网盘")
-            or node.get("SSOSTVIP")
+        raw = _extract_field(
+            node, ("城通网盘链接", "城通网盘", "SSOSTVIP", "网盘", "网盘链接")
         )
-        text, link = "", ""
-        if isinstance(raw, dict):
-            text = str(raw.get("text") or "").strip()
-            link = str(raw.get("link") or "").strip()
-        elif isinstance(raw, list) and raw:
-            first = raw[0]
-            if isinstance(first, dict):
-                text = str(first.get("text") or "").strip()
-                link = str(first.get("link") or "").strip()
-        elif isinstance(raw, str):
-            text = raw.strip()
-            link = raw.strip() if raw.lower().startswith("http") else ""
+        text, link = _normalize_cell(raw)
         if not text and not link:
             continue
+        # 文字里含链接的，抽出真实地址
         if not link and CT_RE.search(text):
             link = CT_RE.search(text).group(0)
-        if link and ("SSOSTVIP" in text or not text.lower().startswith("http")):
-            link = ""  # 会员专享条目按文字展示
-        result[no] = {"text": text, "link": link}
+        # 会员专享条目只保留文字，不给链接
+        if link and "SSOSTVIP" in text:
+            link = ""
+        if not link and not text:
+            continue
+        entry = {"text": text, "link": link, "title": title.strip()}
+        # 同一编号出现多次时，优先保留有真实链接的
+        old = result.get(no)
+        if old and old.get("link") and not link:
+            continue
+        result[no] = entry
     return result
 
+
+def parse_rows_by_regex(text: str) -> dict[str, dict[str, str]]:
+    """兜底：正文里按「[编号] 标题 …… 链接」顺序就近匹配。"""
+    result: dict[str, dict[str, str]] = {}
+    marks = list(NO_RE.finditer(text))
+    for i, m in enumerate(marks):
+        no = m.group(1)
+        start = m.end()
+        end = marks[i + 1].start() if i + 1 < len(marks) else min(len(text), start + 900)
+        chunk = text[start:end]
+        title_end = chunk.find("]") if False else 0
+        # 标题取编号后的一小段
+        title = chunk[:80].strip()
+        ct = CT_RE.search(chunk)
+        vip = VIP_RE.search(chunk)
+        if ct:
+            result[no] = {"text": ct.group(0), "link": ct.group(0), "title": title}
+        elif vip:
+            result[no] = {"text": vip.group(0), "link": "", "title": title}
+    return result
+
+
+def fetch_rows() -> dict[str, dict[str, str]]:
+    """依次尝试各地址，返回解析出的编号映射。"""
+    merged: dict[str, dict[str, str]] = {}
+    for url in candidate_urls():
+        try:
+            raw = fetch(url)
+        except urllib.error.HTTPError as exc:
+            print(f"  跳过 {url.split('?')[0]}…：HTTP {exc.code}")
+            continue
+        except Exception as exc:  # noqa: BLE001
+            print(f"  跳过 {url.split('?')[0]}…：{exc}")
+            continue
+        text = raw.decode("utf-8", "ignore")
+        rows: dict[str, dict[str, str]] = {}
+        try:
+            rows = parse_rows(json.loads(text))
+        except Exception:  # noqa: BLE001
+            rows = parse_rows_by_regex(text)
+        if rows:
+            print(f"  {url.split('?')[0]}… 解析到 {len(rows)} 条")
+            for no, row in rows.items():
+                old = merged.get(no)
+                if old and old.get("link") and not row.get("link"):
+                    continue
+                merged[no] = row
+    return merged
+
+
+# ---------------------------------------------------------------- 写回
+
+def title_matches(ref_title: str, doc_title: str) -> bool:
+    """编号一致时再校验标题，避免张冠李戴。"""
+    a = re.sub(r"\s+", "", ref_title or "")
+    b = re.sub(r"\s+", "", doc_title or "")
+    if not a or not b:
+        return True
+    if a == b:
+        return True
+    # 去掉末尾格式标记后比较
+    strip = lambda s: re.sub(r"[\[\(（【].*?[\]\)）】]", "", s)
+    return strip(a)[:24] == strip(b)[:24]
+
+
+def apply_to_ref(albums: dict, rows: dict[str, dict[str, str]]) -> tuple[int, int, list[str]]:
+    """把新抓到的网盘信息写进 tencent_ref.json 的对应编号，返回 (更新数, 标题不匹配数, 不匹配列表)。"""
+    updated = 0
+    mismatch: list[str] = []
+    for no, row in rows.items():
+        entry = albums.get(no)
+        if not entry:
+            continue
+        doc_title = row.get("title", "")
+        if doc_title and not title_matches(entry.get("title", ""), doc_title):
+            mismatch.append(f"{no}: 文档「{doc_title[:40]}」≠ 快照「{entry.get('title', '')[:40]}」")
+            continue
+        drive = {"link": row.get("link", ""), "text": row.get("text", "")}
+        if not drive["link"] and drive["text"].startswith("SSOSTVIP"):
+            drive = {"link": "", "vip": 1}
+        elif not drive["link"] and drive["text"]:
+            drive = {"link": "", "text": drive["text"]}
+        if entry.get("drive") != drive:
+            entry["drive"] = drive
+            updated += 1
+    return updated, len(mismatch), mismatch
+
+
+def apply_to_posts(posts_path: Path, ref: dict) -> int:
+    """把网盘信息按编号同步到 posts.json，供弹窗渲染。"""
+    if not posts_path.exists():
+        return 0
+    albums = ref.get("albums", {})
+    try:
+        payload = json.loads(posts_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return 0
+    changed = 0
+    for p in payload.get("posts", []):
+        no = p.get("no")
+        if not no:
+            continue
+        entry = albums.get(no)
+        if not entry:
+            continue
+        drive = entry.get("drive") or {}
+        if not drive:
+            continue
+        new_drive = {"link": drive.get("link", ""), "text": drive.get("text", "")}
+        if drive.get("vip"):
+            new_drive = {"link": "", "vip": 1}
+        if p.get("drive") != new_drive:
+            p["drive"] = new_drive
+            changed += 1
+    if changed:
+        posts_path.write_text(
+            json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return changed
+
+
+# ---------------------------------------------------------------- 入口
 
 def main() -> int:
     parser = argparse.ArgumentParser()
     parser.add_argument("--check", action="store_true", help="只输出当前快照统计")
+    parser.add_argument(
+        "--strict", action="store_true", help="拉取失败时返回非 0（排查用）"
+    )
+    parser.add_argument(
+        "--apply-only",
+        action="store_true",
+        help="不在线拉取，只把 tencent_ref.json 里的网盘信息同步到 posts.json",
+    )
     args = parser.parse_args()
 
     if not REF_PATH.exists():
@@ -101,56 +310,48 @@ def main() -> int:
     albums = ref.get("albums", {})
 
     if args.check:
-        total = len([v for v in albums.values() if v.get("drive", {}).get("text")])
-        link = len([v for v in albums.values() if v.get("drive", {}).get("link")])
-        print(f"当前快照：{len(albums)} 条编号，网盘信息 {total} 条（链接 {link} 条）")
+        link = len([v for v in albums.values() if (v.get("drive") or {}).get("link")])
+        vip = len([v for v in albums.values() if (v.get("drive") or {}).get("vip")])
+        text = len(
+            [
+                v
+                for v in albums.values()
+                if (v.get("drive") or {}).get("text")
+                and not (v.get("drive") or {}).get("link")
+            ]
+        )
+        print(f"当前快照：{len(albums)} 条编号")
+        print(f"  城通链接 {link} 条 / VIP 提示 {vip} 条 / 其他文字 {text} 条")
         return 0
 
-    urls = [
-        f"https://docs.qq.com/dop-api/opendoc?id={DOC_ID}&normal=1&outformat=1&noEscape=1",
-        f"https://docs.qq.com/smartsheet/{DOC_ID}?format=json",
-    ]
-    rows: dict[str, dict[str, str]] = {}
-    for url in urls:
-        try:
-            raw = fetch(url)
-        except Exception as exc:  # noqa: BLE001
-            print(f"  跳过 {url[:60]}…：{exc}")
-            continue
-        text = raw.decode("utf-8", "ignore")
-        try:
-            payload = json.loads(text)
-            rows = parse_rows(payload)
-        except Exception:  # noqa: BLE001
-            # 退回正则：标题编号与相邻的 ctfile 链接
-            for m in NO_RE.finditer(text):
-                no = m.group(1)
-                tail = text[m.end(): m.end() + 600]
-                ct = CT_RE.search(tail)
-                vip = VIP_RE.search(tail)
-                if ct:
-                    rows[no] = {"text": ct.group(0), "link": ct.group(0)}
-                elif vip:
-                    rows[no] = {"text": vip.group(0), "link": ""}
-        if rows:
-            print(f"  已从 {url[:60]}… 解析到 {len(rows)} 条")
-            break
+    if args.apply_only:
+        changed = apply_to_posts(POSTS_PATH, ref)
+        print(f"✓ 已把网盘信息同步到 posts.json {changed} 条")
+        return 0
 
+    if not os.environ.get("TENCENT_DOCS_COOKIE", "").strip():
+        print("⚠ 未配置 TENCENT_DOCS_COOKIE，跳过在线刷新，保留仓库内快照")
+        print("  配置方法：仓库 Settings → Secrets → Actions → 新增 TENCENT_DOCS_COOKIE")
+        return 1 if args.strict else 0
+
+    print("正在读取腾讯文档《搜搜原声SSOST》…")
+    rows = fetch_rows()
     if not rows:
-        print("⚠ 未获取到腾讯文档数据（可能未开放互联网可读或网络受限），保留仓库内快照")
-        return 0
+        print("⚠ 未获取到腾讯文档数据（Cookie 可能失效或网络受限），保留仓库内快照")
+        return 1 if args.strict else 0
 
-    updated = 0
-    for no, drive in rows.items():
-        entry = albums.get(no)
-        if not entry:
-            continue
-        if entry.get("drive") != drive:
-            entry["drive"] = drive
-            updated += 1
+    updated, mismatch_count, mismatch = apply_to_ref(albums, rows)
     ref["albums"] = albums
     REF_PATH.write_text(json.dumps(ref, ensure_ascii=False, indent=1), encoding="utf-8")
-    print(f"✓ 已更新 {updated} 条网盘信息，快照共 {len(albums)} 条编号")
+
+    posts_changed = apply_to_posts(POSTS_PATH, ref)
+
+    print(f"✓ 已更新网盘信息 {updated} 条（抓取 {len(rows)} 条编号）")
+    print(f"✓ 已同步到 posts.json {posts_changed} 条")
+    if mismatch:
+        print(f"⚠ 标题与快照不一致已跳过 {mismatch_count} 条：")
+        for line in mismatch[:8]:
+            print("   " + line)
     return 0
 
 

@@ -95,7 +95,7 @@ def trim_drive(drive: dict) -> dict:
     text = str(drive.get("text") or "").strip()
     if link:
         return {"link": link, "text": ""}
-    if text.startswith("SSOSTVIP"):
+    if drive.get("vip") or text.startswith("SSOSTVIP"):
         return {"link": "", "vip": 1}
     return {"link": "", "text": text}
 

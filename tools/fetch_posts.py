@@ -435,6 +435,26 @@ def load_tencent_ref(root: Path) -> dict:
     return {"albums": albums, "artists": data.get("artists") or {}}
 
 
+def normalize_drive(drive: dict) -> dict:
+    """统一城通网盘字段形态。
+
+    有真实地址 → {link, text}
+    会员专享   → {vip: 1}（文字由前端统一渲染，前端会补上 VIP 提示文案）
+    """
+    drive = drive or {}
+    if not isinstance(drive, dict):
+        return {}
+    link = str(drive.get("link") or "").strip()
+    text = str(drive.get("text") or "").strip()
+    if link:
+        return {"link": link, "text": ""}
+    if drive.get("vip") or text.startswith("SSOSTVIP"):
+        return {"link": "", "vip": 1}
+    if text:
+        return {"link": "", "text": text}
+    return {}
+
+
 def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | None = None) -> dict:
     attrs = disc.get("attributes", {})
     title = attrs.get("title", "").strip()
@@ -484,7 +504,7 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
         "style": fields["style"],
         "publisher": fields["publisher"],
         "release": fields["release"],
-        "drive": {"text": drive.get("text", ""), "link": drive.get("link", "")},
+        "drive": normalize_drive(drive),
         "year": parse_year(fields["release"], title) or ref_entry.get("year", ""),
         "language": fields["language"],
         "category": fields["category"],
