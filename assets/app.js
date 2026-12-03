@@ -40,8 +40,25 @@
   var state = {
     artist: "", label: "", tags: [], letter: "", genre: "",
     artistLimit: 24, labelLimit: 24, albumLimit: 24, genreLimit: 24,
-    catalogQuery: "", catalogFormat: "", catalogPage: 1
+    catalogQuery: "", catalogFormat: "", catalogPage: 1,
+    expanded: { artist: false, album: false, label: false, genre: false }
   };
+
+  /* 手机端：先显示 5 排（双列瀑布流 × 5 排 = 10 张），点「显示全部」再展开 */
+  var BASE_LIMIT = { artist: 24, album: 24, label: 24, genre: 24 };
+  var MOBILE_ROWS = 5, MOBILE_COLS = 2;
+  function isMobile() {
+    return window.matchMedia("(max-width: 620px)").matches;
+  }
+  function initialLimit(key) {
+    return isMobile() ? MOBILE_ROWS * MOBILE_COLS : (BASE_LIMIT[key] || 24);
+  }
+  function stepLimit(key) {
+    return isMobile() ? MOBILE_COLS * 2 : (key === "artist" ? 96 : 48);
+  }
+  function resetLimit(key) {
+    state[key + "Limit"] = initialLimit(key);
+  }
 
   /* ---------- 主题 ---------- */
   function initTheme() {
@@ -154,7 +171,7 @@
     Array.prototype.forEach.call($("artistLetters").querySelectorAll("button:not([disabled])"), function (btn) {
       btn.addEventListener("click", function () {
         state.letter = btn.getAttribute("data-letter");
-        state.artistLimit = 24;
+        resetLimit("artist");
         renderLetters();
         renderArtists();
       });
@@ -210,14 +227,14 @@
   }
   function selectArtist(name) {
     state.artist = state.artist === name ? "" : name;
-    state.albumLimit = 24;
+    resetLimit("album");
     applyAllFilters();
     if (state.artist) { toast("已筛选艺人：" + state.artist); $("albums").scrollIntoView({ behavior: "smooth" }); }
   }
   function toggleTag(tag, silent) {
     var i = state.tags.indexOf(tag);
     if (i >= 0) state.tags.splice(i, 1); else state.tags.push(tag);
-    state.albumLimit = 24;
+    resetLimit("album");
     applyAllFilters();
     if (!silent) toast(i >= 0 ? "已取消标签：" + tlabel(tag) : "已按论坛标签筛选：" + tlabel(tag));
   }
@@ -237,7 +254,7 @@
       card.addEventListener("click", function () {
         var name = card.getAttribute("data-name");
         state.label = state.label === name ? "" : name;
-        state.albumLimit = 24;
+        resetLimit("album");
         applyAllFilters();
         if (state.label) { toast("已筛选厂牌：" + state.label); $("albums").scrollIntoView({ behavior: "smooth" }); }
       });
@@ -263,7 +280,7 @@
     Array.prototype.forEach.call($("albumFilters").querySelectorAll("button"), function (btn) {
       btn.addEventListener("click", function () {
         var tag = btn.getAttribute("data-tag");
-        if (!tag) { state.tags = []; state.albumLimit = 24; applyAllFilters(); toast("已清除全部标签筛选"); return; }
+        if (!tag) { state.tags = []; resetLimit("album"); applyAllFilters(); toast("已清除全部标签筛选"); return; }
         toggleTag(tag);
       });
     });
@@ -285,7 +302,7 @@
       card.addEventListener("click", function () {
         var g = card.getAttribute("data-genre");
         state.genre = state.genre === g ? "" : g;
-        state.albumLimit = 24;
+        resetLimit("album");
         applyAllFilters();
         if (state.genre) { toast("已筛选类型：" + state.genre); $("albums").scrollIntoView({ behavior: "smooth" }); }
       });
@@ -493,7 +510,7 @@
     if (tag) { toggleTag(tag, true); $("albums").scrollIntoView({ behavior: "smooth" }); toast("已按论坛标签筛选：" + tlabel(tag)); return; }
     var genre = genres.filter(function (g) { return g.name.toLowerCase().indexOf(lower) >= 0; })[0];
     if (genre) {
-      state.genre = genre.name; state.albumLimit = 24; applyAllFilters();
+      state.genre = genre.name; resetLimit("album"); applyAllFilters();
       $("albums").scrollIntoView({ behavior: "smooth" }); toast("已按类型筛选：" + genre.name); return;
     }
     var artist = artists.filter(function (a) { return a.name.toLowerCase().indexOf(lower) >= 0; })[0];
@@ -518,13 +535,21 @@
   }
 
   function initEvents() {
-    $("artistSearch").addEventListener("input", function () { state.artistLimit = 24; renderArtists(); });
-    $("artistMore").addEventListener("click", function () { state.artistLimit += 96; renderArtists(); });
-    $("labelSearch").addEventListener("input", function () { state.labelLimit = 24; renderLabels(); });
-    $("labelMore").addEventListener("click", function () { state.labelLimit += 48; renderLabels(); });
-    $("genreSearch").addEventListener("input", function () { state.genreLimit = 24; renderGenres(); });
-    $("genreMore").addEventListener("click", function () { state.genreLimit += 48; renderGenres(); });
-    $("albumMore").addEventListener("click", function () { state.albumLimit += 48; renderAlbums(); });
+    $("artistSearch").addEventListener("input", function () { resetLimit("artist"); renderArtists(); });
+    $("artistMore").addEventListener("click", function () {
+      state.expanded.artist = true; state.artistLimit += stepLimit("artist"); renderArtists();
+    });
+    $("labelSearch").addEventListener("input", function () { resetLimit("label"); renderLabels(); });
+    $("labelMore").addEventListener("click", function () {
+      state.expanded.label = true; state.labelLimit += stepLimit("label"); renderLabels();
+    });
+    $("genreSearch").addEventListener("input", function () { resetLimit("genre"); renderGenres(); });
+    $("genreMore").addEventListener("click", function () {
+      state.expanded.genre = true; state.genreLimit += stepLimit("genre"); renderGenres();
+    });
+    $("albumMore").addEventListener("click", function () {
+      state.expanded.album = true; state.albumLimit += stepLimit("album"); renderAlbums();
+    });
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
     $("catalogFormat").addEventListener("change", function () {
       state.catalogFormat = this.value; state.catalogPage = 1;
@@ -594,14 +619,30 @@
         changed = changed || state.tags.length > 0;
       }
       if (changed) {
-        state.albumLimit = 24;
+        resetLimit("album");
         renderArtists(); applyAllFilters();
       }
     } catch (e) {}
   }
 
+  function applyViewportLimits() {
+    ["artist", "album", "label", "genre"].forEach(function (key) {
+      if (!state.expanded[key]) resetLimit(key);
+    });
+  }
+
+  var resizeTimer;
+  window.addEventListener("resize", function () {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(function () {
+      applyViewportLimits();
+      renderArtists(); renderLabels(); renderGenres(); renderAlbums();
+    }, 180);
+  });
+
   function boot() {
     initTheme();
+    applyViewportLimits();
     if (!posts.length && !catalog.length) {
       $("albumGrid").innerHTML = '<div class="album-empty">数据尚未生成。请先运行 <code>python tools/fetch_posts.py</code>，再刷新本页。</div>';
       $("artistGrid").innerHTML = '<div class="artist-empty">等待数据同步…</div>';

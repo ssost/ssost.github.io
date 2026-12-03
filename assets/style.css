@@ -510,6 +510,44 @@ html[data-theme="light"] .vinyl {
   .modal-cover { max-width: 240px; margin: 0 auto; }
 }
 @media (max-width: 620px) {
+  /* 手机端：艺人 / 新碟 / 厂牌 改为双列瀑布流 */
+  .artist-grid, .album-grid, .chip-grid {
+    display: block; column-count: 2; column-gap: 12px;
+  }
+  .artist-grid > *, .album-grid > *, .chip-grid > * {
+    break-inside: avoid; -webkit-column-break-inside: avoid;
+    margin: 0 0 12px; display: inline-block; width: 100%;
+  }
+  .artist-card { padding: 16px 10px 14px; }
+  .artist-avatar { width: 54px; height: 54px; font-size: 18px; }
+  .chip-card { padding: 12px 13px; gap: 10px; }
+  .chip-ico { width: 30px; height: 30px; font-size: 13px; }
+
+  /* 手机端：目录改为卡片式排版 */
+  .catalog-table { display: block; }
+  .catalog-table thead { display: none; }
+  .catalog-table tbody { display: block; }
+  .catalog-table tr {
+    display: grid; grid-template-columns: auto 1fr auto;
+    gap: 6px 10px; padding: 13px 14px; border-bottom: 1px solid var(--line);
+  }
+  .catalog-table tr:last-child { border-bottom: 0; }
+  .catalog-table td { display: block; padding: 0; border: 0; }
+  .catalog-table .c-no { grid-column: 1; grid-row: 1; font-size: 11px; }
+  .catalog-table .c-format {
+    grid-column: 3; grid-row: 1; text-align: right; font-size: 11px;
+    color: var(--gold); white-space: normal; min-width: 62px;
+  }
+  .catalog-table .c-artist {
+    grid-column: 1 / 3; grid-row: 2; white-space: normal;
+    font-size: 13px; line-height: 1.5;
+  }
+  .catalog-table .c-album {
+    grid-column: 1 / 4; grid-row: 3; font-size: 12px; line-height: 1.6; color: var(--text-2);
+  }
+  .catalog-table .c-album span { display: block; font-size: 11px; margin-top: 2px; }
+  .catalog-table .c-link { grid-column: 3; grid-row: 2; text-align: right; align-self: center; }
+
   .topbar { padding: 0 18px; }
   .section { padding: 38px 18px; }
   .hero-inner, .hero-stats { padding-left: 18px; padding-right: 18px; }
