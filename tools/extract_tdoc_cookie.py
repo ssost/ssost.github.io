@@ -166,13 +166,9 @@ def build_cookie(rows: list[tuple], aes_key: bytes | None, prefix_filter: str = 
         if value:
             parts[f"{host}|{name}"] = value
     cookie = "; ".join(f"{k.split('|', 1)[1]}={v}" for k, v in parts.items())
-    if prefix_filter:
-        keep = []
-        for item in cookie.split("; "):
-            if item.split("=", 1)[0] in prefix_filter or True:
-                keep.append(item)
-        cookie = "; ".join(keep)
-    return cookie
+    # HTTP 头只接受 latin-1，剔除非法字符
+    cookie = "".join(ch for ch in cookie if ord(ch) < 256)
+    return cookie.strip()
 
 
 def main() -> int:
@@ -196,20 +192,21 @@ def main() -> int:
         if not rows:
             continue
         cookie = build_cookie(rows, aes_key)
-        if not cookie:
+        if not cookie or "=" not in cookie:
             continue
         has_docs = any(
             r[1] in ("p_skey", "p_tkey", "skey", "uin", "sk_tkey", "luin")
             for r in rows if ".qq.com" in r[0]
         )
         print(f"来源 {src}：{len(rows)} 条 cookie，拼接长度 {len(cookie)}"
-              f"{'（含登录票据）' if has_docs else '（未见登录票据）'}")
+              f"{'（含登录票据）' if has_docs else '（未见登录票据）'}", file=sys.stderr)
         if args.test:
             return 0 if has_docs else 1
-        print(cookie)
+        # stdout 只输出 Cookie 本身，方便 shell 捕获
+        sys.stdout.write(cookie)
         return 0
 
-    print("未找到可用的腾讯文档 Cookie。请确认浏览器已登录腾讯文档后重试。")
+    print("未找到可用的腾讯文档 Cookie。请确认浏览器已登录腾讯文档后重试。", file=sys.stderr)
     return 1
 
 
