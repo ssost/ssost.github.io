@@ -201,6 +201,10 @@ def fetch_rows() -> dict[str, dict[str, str]]:
             print(f"  跳过 {url.split('?')[0]}…：{exc}")
             continue
         text = raw.decode("utf-8", "ignore")
+        # Cookie 无效时腾讯文档会返回 200 + 空白占位 JSON，必须排除，否则会静默写空
+        if re.search(r'"isBlankPage"\s*:\s*true', text) or '"isNewProject":true' in text:
+            print(f"  {url.split('?')[0]}… 返回空白占位页（Cookie 未通过鉴权）")
+            continue
         rows: dict[str, dict[str, str]] = {}
         try:
             rows = parse_rows(json.loads(text))
