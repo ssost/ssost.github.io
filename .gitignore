@@ -1,0 +1,14 @@
+# Python 缓存
+__pycache__/
+*.pyc
+
+# 本地临时文件
+*.log
+.DS_Store
+Thumbs.db
+
+# 本地调试产物（不上传）
+_tmp*.html
+_dom_check.html
+shot-*.png
+tools/_blob_cache.json

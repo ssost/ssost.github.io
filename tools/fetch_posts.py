@@ -1,0 +1,1048 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""从搜搜原声 Flarum 论坛抓取数据，生成静态站点的 data/posts.json。
+
+用法：
+    python tools/fetch_posts.py                 # 抓取最近 150 个主题 + 总目录
+    python tools/fetch_posts.py --limit 400     # 抓取更多主题
+    python tools/fetch_posts.py --out path.json # 指定输出文件
+
+GitHub Actions 会每天自动运行本脚本并提交 posts.json。
+你只需要在论坛正常发帖，网站内容就会自动更新。
+"""
+
+from __future__ import annotations
+
+import argparse
+import html
+import io
+import json
+import re
+import threading
+import time
+import urllib.error
+import urllib.request
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from datetime import datetime, timezone
+from pathlib import Path
+
+try:  # 同目录模块：艺人拆分、别名归并与索引字母
+    from artist_index import (
+        artist_letter,
+        build_artist_canonical,
+        clean_artist_name,
+        split_artists,
+    )
+except ImportError:  # pragma: no cover
+    def clean_artist_name(name: str) -> str:
+        return (name or "").strip().lstrip("#").strip()
+
+    def split_artists(value: str) -> list[str]:
+        return [x.strip() for x in re.split(r"[/;；]", value or "") if x.strip()]
+
+    def build_artist_canonical(names) -> dict[str, str]:
+        return {n: n for n in names}
+
+    def artist_letter(name: str) -> str:
+        return "#"
+
+BASE = "https://ssost.freeflarum.com"
+API = BASE + "/api"
+UA = "SSOST-Static-Sync/1.0 (+https://ssost.github.io)"
+
+HEADERS = {
+    "Accept": "application/vnd.api+json",
+    "User-Agent": UA,
+}
+
+CATALOG_DISCUSSION_ID = "357"  # 原声音乐专辑目录（持续更新中）
+
+# 论坛发帖标签：用户指定的分组与显示名，slug 与论坛一致
+TAG_GROUPS = {
+    "地区": [
+        ("Chinese", "华语"), ("Japanese&Korean", "日韩"), ("Europe&America", "欧美"),
+        ("HongKong&Taiwan", "港台"), ("Others", "其他"),
+    ],
+    "音质": [
+        ("Lossy", "有损"), ("Lossless", "无损"), ("hi-res", "Hi-Res"),
+        ("dsd", "DSD"), ("itunes", "iTunes"),
+    ],
+    "题材": [
+        ("Movies&TV", "影视"), ("Animation", "动画"), ("game", "游戏"),
+        ("Documentary", "纪录片"), ("Stage", "舞台"), ("EPIC", "史诗"),
+        ("Assorted", "精选"), ("VIP", "VIP"),
+    ],
+}
+ALL_TAG_SLUGS = {slug for group in TAG_GROUPS.values() for slug, _ in group}
+
+
+def get_json(url: str, retries: int = 4) -> dict:
+    last = None
+    for i in range(retries):
+        try:
+            req = urllib.request.Request(url, headers=HEADERS)
+            with urllib.request.urlopen(req, timeout=30) as resp:
+                return json.loads(resp.read().decode("utf-8"))
+        except urllib.error.HTTPError as exc:  # 503/429 限流时多等一会
+            last = exc
+            time.sleep(1.2 * (i + 1))
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+            time.sleep(0.4 * (i + 1))
+    raise RuntimeError(f"请求失败 {url}: {last}")
+
+
+def html_to_text(content_html: str) -> str:
+    text = re.sub(r"<br\s*/?>", "\n", content_html or "", flags=re.I)
+    text = re.sub(r"</(p|pre|code|div|li|h[1-6])>", "\n", text, flags=re.I)
+    return html.unescape(re.sub(r"<[^>]+>", "", text))
+
+
+def pick(text: str, *labels: str, strict: bool = False) -> str:
+    """按标签取值；strict=True 只认行首字段，避免「专辑类型：」被误当成「类型：」。"""
+    for label in labels:
+        m = re.search(rf"(?m)^[ \t]*{re.escape(label)}[ \t]*[：:][ \t]*([^\n]+)", text)
+        if not m and not strict:
+            m = re.search(rf"{re.escape(label)}\s*[：:]\s*([^\n]+)", text)
+        if m:
+            value = m.group(1).strip()
+            if value:
+                return value
+    return ""
+
+
+def split_multi(value: str, seps: str = r"[/;；]") -> list[str]:
+    """论坛里的多值字段以 / 或 ;（含全角；）分隔；类型字段还兼容逗号。"""
+    if not value:
+        return []
+    seen: set[str] = set()
+    result: list[str] = []
+    for part in re.split(seps, value):
+        part = part.strip(" \t·:：,，")
+        if part and part not in seen:
+            seen.add(part)
+            result.append(part)
+    return result
+
+
+def parse_summary(text: str) -> str:
+    m = re.search(r"专辑介绍\s*[：:]\s*\n([\s\S]*?)(?:\n\s*【|\n\s*专辑曲目|\Z)", text)
+    if not m:
+        return ""
+    lines = [x.strip() for x in m.group(1).split("\n") if x.strip()]
+    return " ".join(lines)[:320]
+
+
+def parse_singers(text: str) -> list[str]:
+    """从曲目列表里提取演唱者，如 '1.张杰 - 如歌'。"""
+    found: list[str] = []
+    for line in text.split("\n"):
+        m = re.match(r"^\s*\d{1,3}[.、]\s*([^-\n]{1,40}?)\s*[-–—]\s*", line)
+        if not m:
+            continue
+        name = m.group(1).strip()
+        if name and name not in found and len(found) < 12:
+            found.append(name)
+    return found
+
+
+def extract_cover(content_html: str) -> str:
+    m = re.search(r'<img[^>]+src=["\']([^"\']+)["\']', content_html or "", re.I)
+    return m.group(1) if m else ""
+
+
+def parse_year(value: str, title: str) -> str:
+    m = re.search(r"(19|20)\d{2}", value or "")
+    if m:
+        return m.group(0)
+    m = re.search(r"\[(19|20)\d{2}\]", title or "")
+    return m.group(0) if m else ""
+
+
+FORMAT_RE = re.compile(
+    r"(?:FLAC|WAV|APE|DSD|DSF|DFF|MP3|M4A|AAC|AIFF|ALAC|OGG|WMA|MQA|"
+    r"\d{1,3}\s*-\s*(?:44\.1|48|96|192|384)(?:\.\d)?\s*(?:FLAC|WAV))",
+    re.I,
+)
+
+# 音频格式归一：统一大小写与书写（24-192FLAC → 24-192 FLAC、ape → APE、320KMP3 → 320K MP3）
+CODEC_TOKENS = (
+    "FLAC", "WAV", "APE", "ALAC", "AIFF", "DSF", "DSD", "DFF", "M4A", "AAC",
+    "MP3", "OGG", "WMA", "MQA",
+)
+# 非编码但属于音频载体的补充写法
+AUDIO_EXTRA = ("SACD", "DVD-Audio", "DualDisc", "UDG", "DTS-HD", "DTS")
+
+# 带采样率的完整格式写法：24-192 FLAC / 320K MP3 / 24-96kHz FLAC
+FULL_FORMAT_RE = re.compile(
+    rf"^(?:\d{{1,3}}\s*-\s*\d{{1,3}}(?:\.\d)?\s*(?:[kK][hH][zZ])?\s*"
+    rf"|\d{{1,3}}\s*[kK]\s*"
+    rf"|(?:\d{{1,3}}\s*[kK][hH][zZ]\s*)?)"
+    rf"(?:{'|'.join(CODEC_TOKENS)})(?:\s*[-+]\s*(?:{'|'.join(CODEC_TOKENS)}))*$",
+    re.I,
+)
+
+
+def normalize_format(raw: str) -> str:
+    """把格式写法统一：字母编码大写，采样率与编码之间补空格。"""
+    s = re.sub(r"\s+", " ", (raw or "").strip())
+    if not s:
+        return ""
+    codec_alt = "|".join(CODEC_TOKENS)
+    # 24-192FLAC → 24-192 FLAC；24-96kHzFLAC → 24-96kHz FLAC
+    s = re.sub(rf"(?<=\d)(?=(?:{codec_alt})\b)", " ", s, flags=re.I)
+    # 320KMP3 → 320K MP3
+    s = re.sub(rf"(?<=[Kk])(?=(?:MP3|FLAC)\b)", " ", s)
+    # 编码本身大写
+    s = re.sub(
+        rf"(?<![A-Za-z])({codec_alt})(?![A-Za-z])",
+        lambda m: m.group(1).upper(),
+        s,
+        flags=re.I,
+    )
+    # 320k → 320K（保留 kHz）
+    s = re.sub(r"(?<=\d)k(?=\s|$)", "K", s)
+    return s.strip()
+
+
+def is_audio_format(value: str) -> bool:
+    """判断是否真正的音频格式（排除 Remastered 2016、HDtracks 这类噪音）。"""
+    s = (value or "").strip()
+    if not s:
+        return False
+    if re.search(rf"(?<![A-Za-z])(?:{'|'.join(CODEC_TOKENS)})(?![A-Za-z])", s, re.I):
+        return True
+    return bool(re.search(rf"(?<![A-Za-z])(?:{'|'.join(AUDIO_EXTRA)})(?![A-Za-z])", s, re.I))
+
+
+def format_from_token(token: str) -> str:
+    """从 '24-192 FLAC' / '320KMP3' / 'FLAC' 这类写法里取出标准格式。"""
+    token = (token or "").strip()
+    if not token:
+        return ""
+    if FULL_FORMAT_RE.match(token):
+        return normalize_format(token)
+    f = FORMAT_RE.search(token)
+    return normalize_format(f.group(0)) if f else ""
+
+
+# 非编码但常见的音频载体写法
+FORMAT_EXTRA_TOKENS = (
+    "DTS-ES", "DTS-HD", "DTS", "DVD-Audio", "DualDisc", "SACD", "ISO", "UMD",
+    "VCD", "UPDTS", "MQA", "HDCD", "REMUX",
+)
+_RATE_PART = (
+    r"(?:(?:\d{1,3}\s*-\s*)*\d{1,3}(?:\.\d)?(?:\s*[kK][hH][zZ])?|\d{1,3}\s*[kK])"
+)
+FORMAT_TOKEN_RE = re.compile(
+    rf"(?:{_RATE_PART}\s*)?(?:{'|'.join(CODEC_TOKENS)})"
+    rf"|(?:{'|'.join(FORMAT_EXTRA_TOKENS)})",
+    re.I,
+)
+
+
+def split_formats(value: str) -> tuple[list[str], bool]:
+    """把复合格式拆成单个格式：'SACD-ISO+DSF' → ['SACD','ISO','DSF']。
+
+    第二个返回值表示是否每一段都被完整识别（用于决定展示时是否改写为拆分形式）。
+    """
+    s = normalize_format(value)
+    if not s:
+        return [], False
+    bare_re = re.compile(
+        rf"^(?:{'|'.join(CODEC_TOKENS)}|{'|'.join(FORMAT_EXTRA_TOKENS)})$", re.I
+    )
+    tokens: list[str] = []
+    clean = True
+    for chunk in [c.strip() for c in re.split(r"\s*[+,/]\s*", s) if c.strip()]:
+        # '-' 分隔：两侧都是裸格式才拆（避免拆坏 24-192 FLAC）
+        parts = [p for p in re.split(r"\s*-\s*", chunk) if p.strip()]
+        if len(parts) > 1 and all(bare_re.match(p.strip()) for p in parts):
+            for p in parts:
+                p = normalize_format(p)
+                if p and p not in tokens:
+                    tokens.append(p)
+            continue
+        if FULL_FORMAT_RE.match(chunk) or bare_re.match(chunk):
+            token = normalize_format(chunk)
+            if token and token not in tokens:
+                tokens.append(token)
+            continue
+        found = [m.group(0).strip() for m in FORMAT_TOKEN_RE.finditer(chunk)]
+        found = [f for f in found if f]
+        if len(found) == 1:
+            token = normalize_format(found[0])
+            if token and token not in tokens:
+                tokens.append(token)
+            # 未完整覆盖整段时保留原写法（如 '磁带转WAV'、'FLAC分轨'）
+            strip = lambda x: re.sub(r"[\s\-+]+", "", x).lower()
+            if strip(found[0]) != strip(chunk):
+                clean = False
+        else:
+            # 无法可靠拆分，整段保留
+            clean = False
+            if chunk not in tokens:
+                tokens.append(chunk)
+    return tokens, clean
+
+
+def parse_full_title(text: str, fallback: str) -> str:
+    """正文首行通常是完整专辑标题，如 '[01030]王蔚《出走人生电台》[FLAC]'。"""
+    for line in (text or "").split("\n")[:6]:
+        line = line.strip()
+        if not line:
+            continue
+        if re.match(r"^\[[^\]]{1,16}\]", line) and (
+            "《" in line or FORMAT_RE.search(line) or re.search(r"\[(19|20)\d{2}\]", line)
+        ):
+            return line[:200]
+    return fallback
+
+
+def parse_artist_from_full_title(full_title: str, fallback: str = "") -> str:
+    """从 '[01030]王蔚《出走人生电台 网络电影原声带》[FLAC]' 提取 '王蔚'。"""
+    title = full_title or ""
+    # 中文/常规格式：编号]艺人《专辑》
+    m = re.search(r"^\[[^\]]{1,16}\]\s*(.+?)\s*《", title)
+    if not m:
+        # 英文格式：编号]Artist – Album(Year)
+        m = re.match(r"^\[[^\]]{1,16}\]\s*(.+?)\s+[–—]\s+", title)
+    if m:
+        artist = m.group(1).strip(" -·:：,，、")
+        if artist and len(artist) <= 80:
+            return artist
+    return fallback
+
+
+def parse_post_fields(text: str, title: str) -> dict:
+    """统一解析帖子正文的元数据字段，艺人严格取「艺人Artist：/艺人：」。"""
+    full_title = parse_full_title(text, title)
+    # 艺人优先取正文字段，多位以 / ; & | 、 . 区分；没有字段时才退回完整标题
+    artist_raw = pick(text, "艺人Artist", "艺人")
+    artists = split_artists(artist_raw)
+    artist_source = "field"
+    if not artists:
+        fallback_artist = parse_artist_from_full_title(full_title, "")
+        artists = split_artists(fallback_artist)
+        artist_source = "title"
+    # 类型只认「类型Genre / 类型」行，专辑风格单独存放，不混进类型
+    genre_raw = pick(text, "类型Genre", "类型", strict=True)
+    style_raw = pick(text, "专辑风格", "风格", strict=True)
+    return {
+        "fullTitle": full_title,
+        "artist": artists[0] if artists else "",
+        "artists": artists,
+        "artistSource": artist_source,
+        "composer": pick(text, "作曲Composer", "作曲"),
+        "label": pick(text, "品牌Label", "唱片公司", "发行公司", "出版公司"),
+        "albumId": pick(text, "编号ID", "编号"),
+        "genre": genre_raw,
+        "genres": split_multi(genre_raw, r"[/;；,，]"),
+        "style": style_raw,
+        "publisher": pick(text, "出版Publisher", "出版"),
+        "release": pick(text, "发布Release", "发行时间", "发行日期"),
+        "language": pick(text, "语种", "语言"),
+        "category": pick(text, "专辑类别", "专辑类型"),
+        "format": parse_format(text, full_title, title),
+    }
+
+
+def parse_format(text: str, full_title: str, fallback_title: str = "") -> str:
+    """优先取正文的「格式Format：」，其次完整标题末尾方括号内的音频格式。"""
+    m = re.search(r"格式(?:\s*Format)?\s*[：:]\s*([^\n\r]{1,40})", text or "", re.I)
+    if m:
+        value = format_from_token(m.group(1))
+        if value:
+            return value
+    for title in (full_title, fallback_title):
+        tail = re.search(r"\[([^\[\]]{1,24})\]\s*$", title or "")
+        if tail:
+            token = tail.group(1)
+            if re.fullmatch(r"(19|20)\d{2}", token):
+                continue
+            value = format_from_token(token)
+            if value:
+                return value
+    return ""
+
+
+def fetch_post(post_id: str) -> dict:
+    url = f"{API}/posts/{post_id}"
+    data = get_json(url)["data"]
+    attrs = data.get("attributes", {})
+    content = attrs.get("contentHtml", "")
+    return {
+        "contentHtml": content,
+        "text": html_to_text(content),
+        "createdAt": attrs.get("createdAt", ""),
+    }
+
+
+def post_number(title: str) -> str:
+    """'[01030]xxx' → '01030'。"""
+    m = re.match(r"^\[([^\]]{1,16})\]", (title or "").strip())
+    return m.group(1).strip() if m else ""
+
+
+def clean_english(value: str) -> str:
+    """去掉尾部非格式的方括号备注，如 '[Remastered 2016]'。"""
+    s = value or ""
+    while True:
+        m = re.search(r"\[([^\[\]]{1,24})\]\s*$", s)
+        if not m or is_audio_format(m.group(1)):
+            break
+        s = s[: m.start()].strip()
+    return s
+
+
+def resolve_format(body_fmt: str, ref_fmt: str = "", title_fmt: str = "") -> str:
+    """格式只认真正的音频格式：腾讯文档 → 正文 → 标题，并统一大小写书写。"""
+    for cand in (ref_fmt, body_fmt, title_fmt):
+        value = normalize_format(cand)
+        if is_audio_format(value):
+            return value
+    return ""
+
+
+def strip_catalog_code(name: str) -> str:
+    """去掉艺人名尾部的唱片编号，如 'Amadea Premium(AMPP003)' → 'Amadea Premium'。"""
+    s = (name or "").strip()
+    m = re.search(r"\s*[(（]([A-Za-z0-9]{2,12})[)）]$", s)
+    if m:
+        s = s[: m.start()].strip()
+    return s
+
+
+def load_tencent_ref(root: Path) -> dict:
+    """腾讯文档《搜搜原声SSOST》智能表格的权威目录，用于校正艺人与格式。"""
+    path = root / "data" / "tencent_ref.json"
+    if not path.exists():
+        return {"albums": {}, "artists": {}}
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return {"albums": {}, "artists": {}}
+    albums = data.get("albums") or {}
+    for entry in albums.values():
+        if entry.get("artist"):
+            entry["artist"] = strip_catalog_code(clean_artist_name(entry["artist"]))
+    return {"albums": albums, "artists": data.get("artists") or {}}
+
+
+def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | None = None) -> dict:
+    attrs = disc.get("attributes", {})
+    title = attrs.get("title", "").strip()
+    text = post["text"]
+    fields = parse_post_fields(text, title)
+
+    ref_entry = ((ref or {}).get("albums") or {}).get(post_number(title), {})
+
+    # 艺人：正文「艺人Artist/艺人」优先，其次腾讯文档，最后才用标题推断
+    artist = fields["artist"]
+    artists = list(fields["artists"])
+    if fields["artistSource"] != "field" and ref_entry.get("artist"):
+        artist = ref_entry["artist"]
+        artists = [ref_entry["artist"]]
+
+    fmt = resolve_format(fields["format"], ref_entry.get("format", ""))
+
+    # 腾讯文档里的城通网盘（会员专享条目只显示提示文字）
+    drive = ref_entry.get("drive") or {}
+    if not isinstance(drive, dict):
+        drive = {}
+
+    genres = list(fields["genres"])
+    if not genres:
+        genres = [g for g in (ref_entry.get("genre") or []) if g]
+
+    tag_ids = [t["id"] for t in disc.get("relationships", {}).get("tags", {}).get("data", [])]
+    tags = [tag_names[t] for t in tag_ids if t in tag_names]
+
+    singers = parse_singers(text)
+
+    return {
+        "id": disc.get("id", ""),
+        "no": post_number(title),
+        "title": title,
+        "fullTitle": fields["fullTitle"],
+        "format": fmt,
+        "url": f"{BASE}/d/{disc.get('id', '')}-{attrs.get('slug', '')}",
+        "artist": artist,
+        "artists": artists,
+        "singers": singers,
+        "composer": fields["composer"],
+        "label": fields["label"],
+        "albumId": fields["albumId"],
+        "genre": fields["genre"],
+        "genres": genres,
+        "style": fields["style"],
+        "publisher": fields["publisher"],
+        "release": fields["release"],
+        "drive": {"text": drive.get("text", ""), "link": drive.get("link", "")},
+        "year": parse_year(fields["release"], title) or ref_entry.get("year", ""),
+        "language": fields["language"],
+        "category": fields["category"],
+        "cover": "",
+        "coverSource": extract_cover(post["contentHtml"]),
+        "summary": parse_summary(text),
+        "tags": tags,
+        "createdAt": attrs.get("createdAt", ""),
+        "lastPostedAt": attrs.get("lastPostedAt", ""),
+    }
+
+
+def parse_catalog(text: str) -> list[dict]:
+    """解析总目录中的 '[00551]艺人《专辑》英文名[FLAC]' 行。"""
+    pattern = re.compile(r"^\[(\d{5})\]\s*(.+?)《(.+?)》(.*?)\[([^\[\]]{1,24})\]\s*$")
+    items: list[dict] = []
+    seen: set[str] = set()
+    for line in text.split("\n"):
+        m = pattern.match(line.strip())
+        if not m:
+            continue
+        no, artist, album, english, fmt = (x.strip() for x in m.groups())
+        if no in seen:
+            continue
+        seen.add(no)
+        items.append(
+            {
+                "no": no,
+                "artist": artist,
+                "artists": [artist] if artist else [],
+                "album": album,
+                "english": english.strip(" -·:："),
+                "format": fmt,
+                "year": parse_year("", f"[{no}]{album} {english}"),
+                "url": "",
+            }
+        )
+    return items
+
+
+def load_url_cache(path: Path) -> dict[str, str]:
+    if path.exists():
+        try:
+            return json.loads(path.read_text(encoding="utf-8"))
+        except Exception:  # noqa: BLE001
+            pass
+    return {}
+
+
+def parse_catalog_title(item: dict, title: str) -> None:
+    """从论坛编号帖标题补全字段；兼容 '[01027]爱情CEO 网络剧原声带[2018]' 与 '[00551]艺人《专辑》[FLAC]'。"""
+    body = re.sub(r"^\[[^\]]{1,16}\]\s*", "", title)
+    tail = re.search(r"\[([^\[\]]{1,24})\]\s*$", body)
+    fmt, year = "", ""
+    if tail:
+        token = tail.group(1)
+        if re.fullmatch(r"(19|20)\d{2}", token):
+            year = token
+        elif not re.fullmatch(r"\d{2}-[\d.]+\s*\w+", token):
+            fmt = token
+        body = body[:tail.start()].strip()
+
+    am = re.search(r"《(.+?)》", body)
+    if am:
+        album = am.group(1)
+        artist = body[:am.start()].strip(" -·:：")
+        english = body[am.end():].strip(" -·:：")
+    else:
+        # 论坛编号帖通常无艺人，如 "[01027]爱情CEO 网络剧原声带[2018]"
+        album, artist, english = body.strip(), "", ""
+    if not item.get("artist"):
+        names = split_artists(artist)
+        if names:
+            item["artist"] = names[0]
+            item["artists"] = names
+    if not item.get("album"):
+        item["album"] = album
+    if not item.get("english"):
+        item["english"] = english
+    if not item.get("format"):
+        item["format"] = fmt
+    if not item.get("year"):
+        ym = re.search(r"\((19|20)\d{2}\)", body)
+        item["year"] = year or parse_year("", title) or (ym.group(0).strip("()") if ym else "")
+
+
+def fetch_all_discussions() -> tuple[list[dict], dict[str, str]]:
+    """分页抓取全站主题（列表接口，每页 50），并处理标签名映射。"""
+    all_discussions: list[dict] = []
+    tag_names: dict[str, str] = {}
+    offset = 0
+    page_size = 50
+    while True:
+        page = get_json(
+            f"{API}/discussions?page%5Blimit%5D={page_size}"
+            f"&page%5Boffset%5D={offset}&sort=-lastPostedAt"
+        )
+        batch = page.get("data", [])
+        for inc in page.get("included", []):
+            if inc.get("type") == "tags":
+                tag_names[inc["id"]] = inc.get("attributes", {}).get("slug", inc["id"])
+        all_discussions.extend(batch)
+        print(f"  主题列表 {offset + len(batch)} / {page['meta']['page'].get('total', '?')}", flush=True)
+        if len(batch) < page_size:
+            break
+        offset += page_size
+        if offset > 5000:  # 安全阀
+            break
+    if not tag_names:
+        try:
+            tag_page = get_json(f"{API}/tags")
+            for t in tag_page.get("data", []):
+                tag_names[t["id"]] = t.get("attributes", {}).get("slug", t["id"])
+        except Exception:  # noqa: BLE001
+            pass
+    return all_discussions, tag_names
+
+
+def build_catalog_from_discussions(discussions: list[dict], tag_names: dict[str, str]) -> list[dict]:
+    """全站主题 → 目录条目，编号支持 5 位数字与 T 编号，地址为真实主题链接。"""
+    items: list[dict] = []
+    seen_ids: set[str] = set()
+    for d in discussions:
+        did = str(d.get("id", ""))
+        if did in seen_ids:
+            continue
+        seen_ids.add(did)
+        attrs = d.get("attributes", {})
+        title = attrs.get("title", "").strip()
+        m = re.match(r"^\[([^\]]{1,16})\]\s*(.*)$", title)
+        no = m.group(1) if m else f"D{did}"
+        first_post = d.get("relationships", {}).get("firstPost", {}).get("data") or {}
+        item = {
+            "no": no,
+            "artist": "", "artists": [], "album": "", "english": "",
+            "format": "", "year": "", "url": f"{BASE}/d/{did}",
+            "title": title, "fromForum": True,
+            "discussionId": did, "firstPostId": str(first_post.get("id", "")),
+        }
+        if m:
+            # 标题里若含 24-192 这类格式 token，parse_catalog_title 会误当格式，先保护
+            safe_title = re.sub(r"\[\d{2}-\d+(?:\.\d+)?\s*\w+\]", "", title)
+            parse_catalog_title(item, safe_title)
+            if not item["format"] and FORMAT_RE.search(title):
+                item["format"] = FORMAT_RE.search(title).group(0)
+            # 标题推断出来的值只作兜底，最终以正文 / 腾讯文档为准
+            item["titleArtist"] = item.get("artist", "")
+            item["titleFormat"] = item.get("format", "")
+            item["artist"] = ""
+            item["artists"] = []
+            item["format"] = ""
+        else:
+            item["album"] = title
+            item["titleArtist"] = ""
+            item["titleFormat"] = ""
+        ids = [t["id"] for t in d.get("relationships", {}).get("tags", {}).get("data", [])]
+        item["tags"] = [tag_names[i] for i in ids if i in tag_names]
+        items.append(item)
+
+    def sort_key(x: dict) -> tuple:
+        """编号倒序：01030 → 00001，随后 T0300 → T0001，其他条目置后。"""
+        no = x["no"]
+        if re.fullmatch(r"\d{5}", no):
+            return (0, -int(no), "")
+        if re.fullmatch(r"T\d+", no, re.I):
+            return (1, -int(re.sub(r"\D", "", no)), "")
+        return (2, 0, no)
+
+    items.sort(key=sort_key)
+    return items
+
+
+def parse_catalog_meta(text: str, title: str) -> dict[str, str]:
+    """从帖子正文解析目录所需的艺人 / 格式，艺人以「艺人Artist：/艺人：」为准。"""
+    fields = parse_post_fields(text, title)
+    return {
+        "fullTitle": fields["fullTitle"],
+        "artist": fields["artist"],
+        "artists": fields["artists"],
+        "format": fields["format"],
+    }
+
+
+def enrich_catalog_from_posts(
+    catalog: list[dict], posts: list[dict], cache_path: Path,
+    ref: dict | None = None, workers: int = 8,
+) -> int:
+    """用主题正文首行 + 腾讯文档权威目录补全目录的艺人与格式；结果缓存，避免每天重复请求。"""
+    cache = load_url_cache(cache_path)
+    ref_albums = ((ref or {}).get("albums") or {})
+
+    # 已抓正文的主题直接进入缓存
+    for p in posts:
+        cache["post:" + str(p.get("id", ""))] = {
+            "fullTitle": p.get("fullTitle", ""),
+            "artist": p.get("artist", ""),
+            "artists": p.get("artists", []),
+            "format": p.get("format", ""),
+            "style": p.get("style", ""),
+            "genres": p.get("genres", []),
+        }
+
+    pending: list[tuple[str, str]] = []
+    seen: set[str] = set()
+    for item in catalog:
+        pid = str(item.get("firstPostId", ""))
+        if not pid or pid in seen or "post:" + pid in cache:
+            continue
+        seen.add(pid)
+        pending.append((pid, item.get("title", "") or item.get("album", "")))
+
+    if pending:
+        print(f"正在补全目录艺人与格式（需解析 {len(pending)} 篇正文首行）…", flush=True)
+        done = 0
+        with ThreadPoolExecutor(max_workers=workers) as pool:
+            futures = {
+                pool.submit(fetch_post, pid): (pid, title) for pid, title in pending
+            }
+            for future in as_completed(futures):
+                pid, title = futures[future]
+                try:
+                    cache["post:" + pid] = parse_catalog_meta(future.result()["text"], title)
+                except Exception:  # noqa: BLE001
+                    pass
+                done += 1
+                if done % 100 == 0:
+                    cache_path.write_text(
+                        json.dumps(cache, ensure_ascii=False), encoding="utf-8"
+                    )
+                    print(f"  已解析 {done}/{len(pending)} 篇…", flush=True)
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False), encoding="utf-8")
+
+    filled = 0
+    for item in catalog:
+        meta = cache.get("post:" + str(item.get("firstPostId", ""))) or {}
+        ref_entry = ref_albums.get(item["no"], {}) or {}
+        if meta.get("fullTitle"):
+            item["fullTitle"] = meta["fullTitle"]
+
+        # 艺人：腾讯文档权威值 → 正文「艺人Artist」→ 标题推断
+        names = split_artists(ref_entry.get("artist", ""))
+        if not names:
+            for raw in (meta.get("artist", ""), item.get("titleArtist", "")):
+                names = split_artists(raw)
+                if names:
+                    break
+        if not names:
+            for raw in (meta.get("artists") or []):
+                names = split_artists(raw)
+                if names:
+                    break
+        if names:
+            item["artist"] = names[0]
+            item["artists"] = names
+            filled += 1
+
+        # 格式：只认真正的音频格式，正文 → 腾讯文档 → 标题兜底
+        item["format"] = resolve_format(
+            meta.get("format", ""), ref_entry.get("format", ""), item.get("titleFormat", "")
+        )
+        # 复合格式拆分成单个格式，便于按 SACD / ISO / DSF 分别检索
+        tokens, clean = split_formats(item["format"])
+        item["formats"] = tokens or ([item["format"]] if item["format"] else [])
+        item["formatText"] = " / ".join(tokens) if (clean and len(tokens) > 1) else item["format"]
+
+        # 专辑名：腾讯文档带《》时更干净，优先采用
+        if ref_entry.get("artist") and ref_entry.get("album"):
+            item["album"] = ref_entry["album"]
+            item["english"] = clean_english(ref_entry.get("english", ""))
+
+        if not item.get("year") and ref_entry.get("year"):
+            item["year"] = ref_entry["year"]
+        if ref_entry.get("genre"):
+            item["genres"] = ref_entry["genre"]
+    print(f"目录补全完成：艺人 {filled} 条", flush=True)
+    return filled
+
+
+def search_numbered_post(no: str, known: dict[str, str] | None = None) -> tuple[str, str, str]:
+    """按 [编号] 搜索论坛主题，返回 (编号, 地址, 标题)。"""
+    known = known or {}
+    if no in known:
+        return no, known[no], ""
+    try:
+        data = get_json(f"{API}/discussions?filter%5Bq%5D={no}", retries=2)
+        for d in data.get("data", []):
+            title = d.get("attributes", {}).get("title", "")
+            if re.match(rf"^\[{re.escape(no)}\]", title):
+                return no, f"{BASE}/d/{d['id']}", title
+    except Exception:  # noqa: BLE001
+        pass
+    return no, "", ""
+
+
+def lookup_posts_by_numbers(numbers: list[str], cache_path: Path, known: dict[str, str] | None = None) -> tuple[dict[str, str], dict[str, str]]:
+    """并发搜索编号对应地址，结果写入缓存文件。返回 (地址映射, 标题映射)。"""
+    cache = load_url_cache(cache_path)
+    title_cache_path = cache_path.with_name("catalog_titles.json")
+    titles = load_url_cache(title_cache_path)
+    missing = [no for no in numbers if no not in cache or no not in titles]
+    if missing:
+        done = 0
+        with ThreadPoolExecutor(max_workers=6) as pool:
+            futures = [pool.submit(search_numbered_post, no, known) for no in missing]
+            for future in as_completed(futures):
+                no, url, title = future.result()
+                if url:
+                    cache[no] = url
+                if title:
+                    titles[no] = title
+                done += 1
+                # 每 20 条落盘，避免中途失败丢失进度
+                if done % 20 == 0:
+                    cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+                    title_cache_path.write_text(json.dumps(titles, ensure_ascii=False, indent=2), encoding="utf-8")
+                    print(f"  已查 {done}/{len(missing)} 条…", flush=True)
+        cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
+        title_cache_path.write_text(json.dumps(titles, ensure_ascii=False, indent=2), encoding="utf-8")
+    return cache, titles
+
+
+def resolve_catalog_urls(items: list[dict], cache_path: Path, known: dict[str, str] | None = None) -> int:
+    """按目录编号在论坛搜索对应主题，写入真实专辑地址。known 为已抓主题标题编号映射。"""
+    known = known or {}
+    cache, titles = lookup_posts_by_numbers([x["no"] for x in items], cache_path, known)
+    for item in items:
+        if item["no"] in titles:
+            parse_catalog_title(item, titles[item["no"]])
+    fallback = f"{BASE}/d/{CATALOG_DISCUSSION_ID}"
+    for item in items:
+        item["url"] = cache.get(item["no"], known.get(item["no"], fallback))
+    hit = sum(1 for x in items if x["url"] != fallback)
+    print(f"目录真实地址命中 {hit}/{len(items)} 条")
+    return hit
+
+
+def build_catalog_extension(cache: dict[str, str], titles: dict[str, str], existing_nos: set[str], max_no: int = 1030) -> list[dict]:
+    """目录帖只到 01000，把论坛上更新的编号帖（01001+）补进目录。"""
+    extra: list[dict] = []
+    for i in range(1001, max_no + 1):
+        no = f"{i:05d}"
+        if no in existing_nos or not cache.get(no):
+            continue
+        item = {
+            "no": no, "artist": "", "artists": [], "album": "", "english": "",
+            "format": "", "year": "", "url": cache[no], "fromForum": True,
+        }
+        if no in titles:
+            parse_catalog_title(item, titles[no])
+        extra.append(item)
+    return extra
+
+
+def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit: int = 0) -> int:
+    """把封面保存到本地，避免图片站点防盗链导致 GitHub Pages 上封面不显示。
+
+    limit 为 0 表示不限；已存在的封面直接复用，不计入下载量。
+    """
+    cover_dir.mkdir(parents=True, exist_ok=True)
+    saved = 0
+    lock = threading.Lock()
+
+    def one(post: dict) -> None:
+        nonlocal saved
+        url = post.get("coverSource", "")
+        if not url.startswith("http"):
+            return
+        dest = cover_dir / f"{post['id']}.jpg"
+        if dest.exists() and dest.stat().st_size > 1000:
+            post["cover"] = f"assets/covers/{dest.name}"
+            return
+        with lock:
+            if limit and saved >= limit:
+                return
+        try:
+            req = urllib.request.Request(
+                url, headers={"User-Agent": UA, "Referer": BASE}
+            )
+            with urllib.request.urlopen(req, timeout=25) as resp:
+                data = resp.read(15_000_000)
+            if len(data) < 1000:
+                return
+            # 用 Pillow 统一压缩为网页预览尺寸；解析失败说明文件损坏，直接丢弃
+            try:
+                from PIL import Image
+                import io
+
+                with Image.open(io.BytesIO(data)) as im:
+                    rgb = im.convert("RGB")
+                    rgb.thumbnail((420, 420))
+                    buf = io.BytesIO()
+                    rgb.save(buf, "JPEG", quality=78, optimize=True, progressive=True)
+                    dest.write_bytes(buf.getvalue())
+            except Exception:  # noqa: BLE001
+                if dest.exists():
+                    dest.unlink()
+                return
+            post["cover"] = f"assets/covers/{dest.name}"
+            with lock:
+                saved += 1
+        except Exception:  # noqa: BLE001
+            pass
+
+    with ThreadPoolExecutor(max_workers=workers) as pool:
+        list(pool.map(one, posts))
+    return saved
+
+
+def download_site_logo(root: Path) -> None:
+    """把论坛 LOGO 保存到本地，避免外链在 Pages 上加载失败。"""
+    dest = root / "assets" / "logo.png"
+    if dest.exists() and dest.stat().st_size > 500:
+        return
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        req = urllib.request.Request(
+            f"{BASE}/assets/favicon-gwkykgto.png", headers={"User-Agent": UA}
+        )
+        with urllib.request.urlopen(req, timeout=20) as resp:
+            data = resp.read(500_000)
+        if len(data) > 500:
+            dest.write_bytes(data)
+            print(f"已保存站点 LOGO 到 {dest}")
+    except Exception as exc:  # noqa: BLE001
+        print(f"  站点 LOGO 下载失败（保留现有图标）: {exc}")
+
+
+def build_artist_letters(posts: list[dict], catalog: list[dict]) -> dict[str, str]:
+    """艺人 → 索引字母：中文取首字拼音首字母，纯韩文等归到 #。"""
+    names: set[str] = set()
+    for p in posts:
+        for a in p.get("artists") or []:
+            names.add(a)
+    for c in catalog:
+        for a in c.get("artists") or []:
+            names.add(a)
+        if c.get("artist"):
+            names.add(c["artist"])
+    return {n: artist_letter(n) for n in sorted(names) if n}
+
+
+def apply_artist_canonical(posts: list[dict], catalog: list[dict]) -> dict[str, str]:
+    """繁简 / 带别名的同名艺人合并为一条，保留「艺人名（别名）」写法。"""
+    raws: set[str] = set()
+    for p in posts:
+        raws.update(p.get("artists") or [])
+    for c in catalog:
+        raws.update(c.get("artists") or [])
+    if not raws:
+        return {}
+    mapping = build_artist_canonical(raws)
+    merged = 0
+    for p in posts:
+        arts: list[str] = []
+        for a in p.get("artists") or []:
+            ca = mapping.get(a, a)
+            if ca not in arts:
+                arts.append(ca)
+        if arts and p.get("artist") and p["artist"] != arts[0]:
+            merged += 1
+        p["artists"] = arts
+        p["artist"] = arts[0] if arts else p.get("artist", "")
+    for c in catalog:
+        arts = []
+        for a in c.get("artists") or []:
+            ca = mapping.get(a, a)
+            if ca not in arts:
+                arts.append(ca)
+        c["artists"] = arts
+        if arts:
+            c["artist"] = arts[0]
+    print(f"艺人别名归并：{len(mapping)} 个写法 → {len(set(mapping.values()))} 位艺人", flush=True)
+    return mapping
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--limit", type=int, default=300, help="读取正文的主题数（默认 300；传 0 表示全量）")
+    parser.add_argument("--cover-limit", type=int, default=500, help="最多下载多少张封面（控制仓库体积）")
+    parser.add_argument("--out", type=str, default="", help="输出 JSON 路径")
+    parser.add_argument("--no-covers", action="store_true", help="不下载封面到本地")
+    args = parser.parse_args()
+
+    root = Path(__file__).resolve().parent.parent
+    out = Path(args.out) if args.out else root / "data" / "posts.json"
+    out.parent.mkdir(parents=True, exist_ok=True)
+
+    download_site_logo(root)
+
+    ref = load_tencent_ref(root)
+    if ref.get("albums"):
+        print(f"已载入腾讯文档权威目录 {len(ref['albums'])} 条，用于校正艺人与格式")
+
+    print("正在抓取全站主题列表（目录将覆盖全部主题）…")
+    all_discussions, tag_names = fetch_all_discussions()
+    discussions = all_discussions[: args.limit] if args.limit > 0 else all_discussions
+
+    # 已抓主题标题里的 [编号] → 真实帖子地址，兼容旧逻辑
+    known_urls: dict[str, str] = {}
+    for d in all_discussions:
+        m = re.match(r"^\[(\d{5})\]", d.get("attributes", {}).get("title", ""))
+        if m:
+            known_urls[m.group(1)] = f"{BASE}/d/{d['id']}"
+
+    print(f"全站 {len(all_discussions)} 个主题；读取最近 {len(discussions)} 个主题的正文…")
+    posts: list[dict] = []
+    with ThreadPoolExecutor(max_workers=8) as pool:
+        futures = {
+            pool.submit(fetch_post, d["relationships"]["firstPost"]["data"]["id"]): d
+            for d in discussions
+            if d.get("relationships", {}).get("firstPost", {}).get("data")
+        }
+        for future in as_completed(futures):
+            disc = futures[future]
+            try:
+                posts.append(build_post(disc, future.result(), tag_names, ref))
+            except Exception as exc:  # noqa: BLE001
+                print(f"  跳过 {disc.get('id')}: {exc}")
+    posts.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
+    # 只保留带编号的专辑贴（排除目录帖、公告等）
+    album_posts = [p for p in posts if p.get("no")]
+    skipped = len(posts) - len(album_posts)
+    if skipped:
+        print(f"已排除 {skipped} 个非专辑主题（无编号）")
+    posts = album_posts
+
+    if not args.no_covers:
+        limit = args.cover_limit if args.cover_limit > 0 else 0
+        print(f"正在下载封面（上限 {limit or '不限'} 张）…", flush=True)
+        n = download_covers(posts, root / "assets" / "covers", limit=limit)
+        print(f"已保存 {n} 张新封面到 assets/covers/")
+
+    print("正在用全站主题构建目录…")
+    catalog = build_catalog_from_discussions(all_discussions, tag_names)
+    print(f"目录共 {len(catalog)} 条（按编号倒序，覆盖论坛全部主题）")
+    enrich_catalog_from_posts(catalog, posts, root / "data" / "catalog_meta.json", ref)
+    artist_map = apply_artist_canonical(posts, catalog)
+
+    payload = {
+        "meta": {
+            "site": "搜搜原声 SSOST",
+            "forum": BASE,
+            "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "postCount": len(posts),
+            "catalogCount": len(catalog),
+            "tagGroups": TAG_GROUPS,
+            "refCount": len(ref.get("albums") or {}),
+        },
+        "posts": posts,
+        "catalog": catalog,
+        "artists": ref.get("artists") or {},
+        "artistAliases": artist_map,
+        "artistLetters": build_artist_letters(posts, catalog),
+    }
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    # 同时输出 JS 版本：本地双击 index.html 也能直接预览，不受 fetch 的 CORS 限制
+    js = out.with_suffix(".js")
+    js.write_text(
+        "window.SSOST_DATA=" + json.dumps(payload, ensure_ascii=False) + ";\n",
+        encoding="utf-8",
+    )
+    print(f"已写入 {out}：{len(posts)} 个主题，{len(catalog)} 条目录")
+    print(f"已写入 {js}")
+
+
+if __name__ == "__main__":
+    main()

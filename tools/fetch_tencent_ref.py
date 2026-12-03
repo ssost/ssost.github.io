@@ -1,0 +1,199 @@
+#!/usr/bin/env python3
+# -*- coding: utf-8 -*-
+"""从腾讯文档《搜搜原声SSOST》智能表格抓取权威目录，用于校正站点里的艺人 / 专辑 / 格式。
+
+文档：https://docs.qq.com/smartsheet/DQnRNc0xUY1doeE1Z
+    · 原声音乐  sheet BB08J2  → 编号 00001–01000
+    · 史诗音乐  sheet tvoZCa  → 编号 T0001–T0300
+    · 艺人合集  sheet tWVtbW  → 艺人Artist / 字母索引
+
+输出：data/tencent_ref.json
+    {"albums": {"01030": {"title":…, "artist":…, "album":…, "format":…, "year":…}}, "artists": {…}}
+
+依赖腾讯文档 MCP（tencent-docs 插件）。抓取失败不影响主流程，脚本返回非 0 即可忽略。
+"""
+
+from __future__ import annotations
+
+import json
+import re
+import subprocess
+import sys
+from pathlib import Path
+
+SKILL_DIR = Path(
+    r"C:\Users\ASUS\.workbuddy\plugins\cache\workbuddy-builtin\tencent-docs-plugin"
+    r"\5.11.3-wb.43806934.gecace0f7.ha395516167d4\skills\tencent-docs"
+)
+SCRIPT = SKILL_DIR / "tencentdocs.py"
+FILE_ID = "DQnRNc0xUY1doeE1Z"
+SHEETS = [
+    ("BB08J2", "原声音乐", ["标题", "日期", "格式", "类型", "城通网盘链接"]),
+    ("tvoZCa", "史诗音乐", ["标题", "年份", "厂牌/艺人", "格式", "类型", "城通网盘链接"]),
+    ("tWVtbW", "艺人合集", ["艺人Artist", "字母索引", "专辑Album"]),
+]
+
+NO_RE = re.compile(r"\[([^\]]{1,16})\]")
+
+
+def call(sheet_id: str, fields: list[str], offset: int, limit: int = 100) -> dict:
+    args = {
+        "file_id": FILE_ID,
+        "sheet_id": sheet_id,
+        "limit": limit,
+        "offset": offset,
+    }
+    if fields:
+        args["field_titles"] = fields
+    proc = subprocess.run(
+        ["python", str(SCRIPT), "tdoc_call", "tencent-docs", "smartsheet.list_records",
+         json.dumps(args, ensure_ascii=False)],
+        cwd=str(SKILL_DIR),
+        capture_output=True,
+        text=True,
+        encoding="utf-8",
+    )
+    raw = proc.stdout.strip()
+    if not raw:
+        raise RuntimeError(f"无输出: {proc.stderr[:300]}")
+    data = json.loads(raw)
+    return data.get("result", {}).get("structuredContent", {})
+
+
+def cell_values(record: dict) -> dict[str, object]:
+    out: dict[str, object] = {}
+    for fv in record.get("field_values", []):
+        name = fv.get("field", "")
+        if "text_value" in fv:
+            items = fv["text_value"].get("items", [])
+            out[name] = " ".join(i.get("text", "") for i in items).strip()
+        elif "option_value" in fv:
+            items = fv["option_value"].get("items", [])
+            out[name] = [i.get("text", "") for i in items]
+        elif "url_value" in fv:
+            items = fv["url_value"].get("items", [])
+            # 同时保留显示文字与真实地址：VIP 条目显示的是提示文字
+            out[name] = [
+                {"text": (i.get("text") or "").strip(), "link": (i.get("link") or "").strip()}
+                for i in items
+            ]
+    return out
+
+
+def pick_drive(vals: dict[str, object]) -> dict[str, str]:
+    """取城通网盘信息：{'text': 显示文字, 'link': 链接（VIP 条目为空）}。"""
+    for key in ("城通网盘", "城通网盘链接", "SSOSTVIP", "网盘链接"):
+        raw = vals.get(key)
+        if not raw:
+            continue
+        if isinstance(raw, list):
+            for item in raw:
+                if isinstance(item, dict) and item.get("link"):
+                    text = item.get("text", "")
+                    # VIP 提示文字不带真实地址，按文字展示
+                    if "SSOSTVIP" in text or not text.lower().startswith("http"):
+                        return {"text": text, "link": ""}
+                    return {"text": text, "link": item["link"]}
+        elif isinstance(raw, str) and raw:
+            if raw.lower().startswith("http"):
+                return {"text": raw, "link": raw}
+            return {"text": raw, "link": ""}
+    return {"text": "", "link": ""}
+
+
+def parse_title(title: str) -> dict[str, str]:
+    """ '[00003]Stelvio Cipriani《最后的后宫》L’ultimo harem(...)[FLAC]' → 编号/艺人/专辑/格式。"""
+    result = {"no": "", "artist": "", "album": "", "english": "", "format": "", "year": ""}
+    title = (title or "").strip()
+    m = NO_RE.match(title)
+    if not m:
+        result["album"] = title
+        return result
+    result["no"] = m.group(1).strip()
+    body = title[m.end():].strip()
+
+    tail = re.search(r"\[([^\[\]]{1,24})\]\s*$", body)
+    if tail:
+        result["format"] = tail.group(1).strip()
+        body = body[: tail.start()].strip()
+
+    am = re.search(r"《(.+?)》", body)
+    if am:
+        result["album"] = am.group(1).strip()
+        result["artist"] = body[: am.start()].strip(" -·:：,，")
+        result["english"] = body[am.end():].strip(" -·:：,，")
+    else:
+        # 英文写法：'Artist – Album(Year)' 或 'Artist(编号) - Album(Year)'
+        dm = re.match(r"^(.+?)\s+[–—-]\s+(.+)$", body)
+        if dm:
+            result["artist"] = dm.group(1).strip(" -·:：,，")
+            result["album"] = dm.group(2).strip(" -·:：,，")
+        else:
+            result["album"] = body.strip()
+    ym = re.search(r"[(（](19|20)\d{2}[)）]", body)
+    if ym:
+        result["year"] = ym.group(0).strip("()（）")
+    return result
+
+
+def main() -> int:
+    root = Path(__file__).resolve().parent.parent
+    out = root / "data" / "tencent_ref.json"
+    albums: dict[str, dict] = {}
+    artists: dict[str, dict] = {}
+    counts: dict[str, int] = {}
+
+    for sheet_id, sheet_name, fields in SHEETS:
+        offset = 0
+        total = None
+        while True:
+            data = call(sheet_id, fields, offset)
+            records = data.get("records", [])
+            if total is None:
+                total = data.get("total", len(records))
+            for rec in records:
+                vals = cell_values(rec)
+                if sheet_id == "tWVtbW":
+                    name = str(vals.get("艺人Artist", "")).strip()
+                    if not name:
+                        continue
+                    artists[name] = {
+                        "letter": str(vals.get("字母索引", "")).strip(),
+                        "album": str(vals.get("专辑Album", "")).strip(),
+                    }
+                    continue
+                title = str(vals.get("标题", "")).strip()
+                if not title:
+                    continue
+                parsed = parse_title(title)
+                if not parsed["no"]:
+                    continue
+                genre = vals.get("类型", [])
+                if isinstance(genre, str):
+                    genre = [genre]
+                drive = pick_drive(vals)
+                albums[parsed["no"]] = {
+                    "title": title,
+                    "artist": parsed["artist"],
+                    "album": parsed["album"],
+                    "english": parsed["english"],
+                    "format": parsed["format"],
+                    "year": parsed["year"] or str(vals.get("日期", "") or vals.get("年份", "") or ""),
+                    "genre": genre,
+                    "label": str(vals.get("厂牌/艺人", "")).strip(),
+                    "drive": drive,
+                    "sheet": sheet_name,
+                }
+            offset += len(records)
+            if not records or len(records) < 100 or (total is not None and offset >= total):
+                break
+        counts[sheet_name] = offset
+
+    payload = {"albums": albums, "artists": artists, "counts": counts}
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    print(f"已写入 {out}：专辑 {len(albums)} 条，艺人 {len(artists)} 位，明细 {counts}")
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

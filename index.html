@@ -1,0 +1,222 @@
+<!doctype html>
+<html lang="zh-CN" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>搜搜原声 SSOST · 原声音乐资料库</title>
+<meta name="description" content="搜搜原声 SSOST 原声音乐资料库：影视、游戏、动漫、舞台与纪录片原声，支持按艺人、厂牌、论坛标签检索，直达论坛原贴。">
+<meta property="og:title" content="搜搜原声 SSOST · 原声音乐资料库">
+<meta property="og:description" content="按艺人、厂牌与论坛标签检索原声音乐。">
+<meta property="og:type" content="website">
+<link rel="icon" type="image/png" href="assets/logo.png">
+<link rel="apple-touch-icon" href="assets/logo.png">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+<div class="grain" aria-hidden="true"></div>
+
+<header class="topbar">
+  <a class="logo" href="#top" aria-label="返回首页">
+    <img class="logo-img" src="assets/logo.png" alt="" aria-hidden="true">
+    <span class="logo-text">SSOST<small>搜搜原声</small></span>
+  </a>
+  <nav class="nav" aria-label="主导航">
+    <a href="#artists"><span>艺人</span><em>Artist</em></a>
+    <a href="#albums"><span>新碟</span><em>Releases</em></a>
+    <a href="#labels"><span>厂牌</span><em>Labels</em></a>
+    <a href="#genres"><span>类型</span><em>Genres</em></a>
+    <a href="#catalog"><span>目录</span><em>Catalog</em></a>
+  </nav>
+  <div class="top-actions">
+    <button id="themeToggle" class="icon-btn" type="button" aria-label="切换深浅主题" title="切换深浅主题">☾</button>
+    <a class="cta" href="https://ssost.freeflarum.com/" target="_blank" rel="noopener"><span class="cta-full">进入博客</span><span class="cta-mini">博客</span> <span aria-hidden="true">↗</span></a>
+  </div>
+</header>
+
+<main>
+  <section class="hero" id="top">
+    <div class="aurora" aria-hidden="true"></div>
+    <div class="hero-inner">
+      <div class="hero-copy">
+        <div class="eyebrow"><span class="dot"></span> ORIGINAL SOUNDTRACK ARCHIVE</div>
+        <h1>让每一段旋律<br><em>回到它的画面</em></h1>
+        <p class="hero-lead">搜搜原声 SSOST · 影视、游戏、动漫、舞台与纪录片原声资料库。<br>按艺人、厂牌与论坛标签检索，一键抵达论坛原贴。</p>
+        <form class="hero-search" id="heroSearchForm" role="search">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="heroSearch" type="search" autocomplete="off" placeholder="搜索艺人、厂牌、专辑或论坛标签，例如：谭旋 / Hans Zimmer / 无损 / 华语" aria-label="搜索艺人、厂牌、专辑或论坛标签">
+          <button type="submit">检索 <span aria-hidden="true">→</span></button>
+        </form>
+        <div class="quick-picks">
+          <span>热门标签</span>
+          <button type="button" data-tag="Lossless">无损</button>
+          <button type="button" data-tag="hi-res">Hi-Res</button>
+          <button type="button" data-tag="Movies&TV">影视</button>
+          <button type="button" data-tag="Chinese">华语</button>
+        </div>
+      </div>
+      <div class="hero-art" aria-hidden="true">
+        <div class="vinyl"><div class="vinyl-label"><span>SSOST</span></div></div>
+        <div class="floating-cover" id="floatingCover">
+          <div class="cover-fallback">原声<br>收藏</div>
+          <img id="floatingCoverImg" alt="" hidden>
+          <div class="cover-shine"></div>
+        </div>
+        <div class="orbit orbit-1"></div>
+        <div class="orbit orbit-2"></div>
+      </div>
+    </div>
+    <div class="hero-stats" id="heroStats">
+      <div><strong>—</strong><span>收录专辑</span></div>
+      <div><strong>—</strong><span>目录条目</span></div>
+      <div><strong>—</strong><span>登记艺人</span></div>
+      <div><strong>24h</strong><span>自动同步</span></div>
+    </div>
+  </section>
+
+  <section class="section" id="artists">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">01 · ARTIST INDEX</div>
+        <h2>艺人</h2>
+        <p>中文按首字拼音归入 A–Z（如徐嘉良 → X），纯韩文等归入「#」</p>
+      </div>
+      <div class="sec-tools">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="artistSearch" type="search" placeholder="筛选艺人…" aria-label="筛选艺人">
+        </div>
+        <div class="letters" id="artistLetters"></div>
+      </div>
+    </div>
+    <div class="artist-grid" id="artistGrid"></div>
+    <div class="load-more"><button id="artistMore" type="button">显示全部艺人 <span aria-hidden="true">↓</span></button></div>
+  </section>
+
+  <section class="section" id="albums">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">02 · LATEST RELEASES</div>
+        <h2>新碟</h2>
+        <p id="albumsHint">来自论坛的最新原声专辑，可按发帖标签归类筛选</p>
+      </div>
+      <div class="filters" id="albumFilters"></div>
+    </div>
+    <div class="album-grid" id="albumGrid"></div>
+    <div class="load-more"><button id="albumMore" type="button">加载更多专辑 <span aria-hidden="true">↓</span></button></div>
+  </section>
+
+  <section class="section" id="labels">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">03 · RECORD LABELS</div>
+        <h2>厂牌</h2>
+        <p>按唱片公司浏览收录作品，点击厂牌筛选新碟</p>
+      </div>
+      <div class="sec-tools">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="labelSearch" type="search" placeholder="筛选厂牌…" aria-label="筛选厂牌">
+        </div>
+      </div>
+    </div>
+    <div class="chip-grid" id="labelGrid"></div>
+    <div class="load-more"><button id="labelMore" type="button">显示全部厂牌 <span aria-hidden="true">↓</span></button></div>
+  </section>
+
+  <section class="section" id="genres">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">04 · GENRE TAGS</div>
+        <h2>类型</h2>
+        <p>按帖子正文的「类型Genre / 类型」归类（专辑风格另计），点击卡片筛选新碟</p>
+      </div>
+      <div class="sec-tools">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="genreSearch" type="search" placeholder="筛选类型…" aria-label="筛选类型">
+        </div>
+      </div>
+    </div>
+    <div class="genre-grid" id="genreGrid"></div>
+    <div class="load-more"><button id="genreMore" type="button">显示全部类型 <span aria-hidden="true">↓</span></button></div>
+  </section>
+
+  <section class="section" id="catalog">
+    <div class="sec-head">
+      <div>
+        <div class="kicker">05 · FULL CATALOG</div>
+        <h2>目录</h2>
+        <p>覆盖论坛全部主题贴，按编号倒序排列；艺人与格式取自帖子完整标题，点 ↗ 直达原帖</p>
+      </div>
+      <div class="sec-tools">
+        <div class="search-box">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"></circle><path d="m20 20-4-4"></path></svg>
+          <input id="catalogSearch" type="search" placeholder="搜索目录：艺人 / 专辑 / 格式…" aria-label="搜索完整目录">
+        </div>
+        <select id="catalogFormat" class="select" aria-label="按格式筛选">
+          <option value="">全部格式</option>
+        </select>
+      </div>
+    </div>
+    <div class="catalog-panel">
+      <table class="catalog-table">
+        <thead><tr><th>编号</th><th>艺人</th><th>专辑</th><th>格式</th><th class="col-link"></th></tr></thead>
+        <tbody id="catalogBody"></tbody>
+      </table>
+      <div class="catalog-empty" id="catalogEmpty" hidden>没有匹配的目录条目</div>
+    </div>
+    <div class="pager" id="catalogPager"></div>
+  </section>
+
+</main>
+
+<footer class="footer">
+  <div class="footer-inner">
+    <div class="foot-brand"><img class="foot-logo" src="assets/brand-logo.png" alt="搜搜原声 SSOST" width="64" height="64"> <span>搜搜原声 SSOST</span></div>
+    <p>本站资源均来源网络及收藏，仅供交流学习，严禁用于商业用途。版权归发行方所有，如有侵权请联系站长删除。</p>
+    <div class="foot-links">
+      <a href="https://ssost.freeflarum.com/" target="_blank" rel="noopener">论坛</a>
+      <a href="https://ssost.github.io/" target="_blank" rel="noopener">资料库</a>
+      <span class="foot-mail"><a href="mailto:ostost@foxmail.com">站长邮箱：ostost@foxmail.com</a><button id="copyMail" type="button" class="foot-copy" title="复制邮箱">复制</button></span>
+      <button id="wechatToggle" type="button" class="foot-wechat-btn" aria-expanded="false" aria-controls="wechatPanel">关注微信公众号 <span aria-hidden="true">↑</span></button>
+    </div>
+    <div class="foot-wechat" id="wechatPanel">
+      <div class="foot-wechat-inner">
+        <img src="assets/wechat-qr.jpg" alt="搜搜原声 SSOST 微信公众号二维码" width="430" height="430">
+        <div class="foot-wechat-copy">
+          <h4>搜搜原声 SSOST · 微信公众号</h4>
+          <p>震撼磅礴的史诗音乐，匠心出品的厂牌音乐，汇集影视、游戏、动漫、舞台与纪录片原声音乐。扫码关注，告诉我你想要的音乐，我们来一起来探讨。感谢你的陪伴与支持！</p>
+          <span class="foot-wechat-tip">长按图片识别二维码 · 微信号搜搜原声 SSOST</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</footer>
+
+<div class="modal" id="detailModal" hidden>
+  <div class="modal-backdrop" data-close></div>
+  <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="modalTitle">
+    <button class="modal-close" type="button" data-close aria-label="关闭">×</button>
+    <div class="modal-grid">
+      <div class="modal-cover" id="modalCover"><div class="cover-fallback">原声<br>收藏</div></div>
+      <div class="modal-info">
+        <div class="modal-kicker" id="modalKicker">ALBUM</div>
+        <h3 id="modalTitle"></h3>
+        <dl class="meta" id="modalMeta"></dl>
+        <p class="modal-summary" id="modalSummary"></p>
+        <div class="modal-actions">
+          <a class="modal-link" id="modalLink" href="#" target="_blank" rel="noopener">前往论坛阅读原贴 <span aria-hidden="true">↗</span></a>
+          <a class="modal-link modal-drive" id="modalDrive" href="#" target="_blank" rel="noopener" hidden>城通网盘下载 <span aria-hidden="true">↗</span></a>
+          <span class="modal-vip" id="modalDriveText" hidden></span>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<div class="toast" id="toast" hidden></div>
+
+<script src="data/posts.js"></script>
+<script src="assets/app.js"></script>
+</body>
+</html>
