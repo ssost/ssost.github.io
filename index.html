@@ -12,7 +12,7 @@
 <link rel="apple-touch-icon" href="assets/logo.png">
 <link rel="stylesheet" href="assets/style.css">
 </head>
-<body>
+<body class="is-loading">
 <div class="grain" aria-hidden="true"></div>
 
 <header class="topbar">
@@ -174,21 +174,21 @@
   <div class="footer-inner">
     <div class="foot-brand"><img class="foot-logo" src="assets/brand-logo.png" alt="搜搜原声 SSOST" width="64" height="64"> <span>搜搜原声 SSOST</span></div>
     <p>本站资源均来源网络及收藏，仅供交流学习，严禁用于商业用途。版权归发行方所有，如有侵权请联系站长删除。</p>
-    <div class="foot-links">
-      <a href="https://ssost.freeflarum.com/" target="_blank" rel="noopener">论坛</a>
-      <a href="https://ssost.github.io/" target="_blank" rel="noopener">资料库</a>
-      <span class="foot-mail"><a href="mailto:ostost@foxmail.com">站长邮箱：ostost@foxmail.com</a><button id="copyMail" type="button" class="foot-copy" title="复制邮箱">复制</button></span>
-      <button id="wechatToggle" type="button" class="foot-wechat-btn" aria-expanded="false" aria-controls="wechatPanel">关注微信公众号 <span aria-hidden="true">↑</span></button>
-    </div>
     <div class="foot-wechat" id="wechatPanel">
       <div class="foot-wechat-inner">
-        <img src="assets/wechat-qr.jpg" alt="搜搜原声 SSOST 微信公众号二维码" width="430" height="430">
+        <img src="assets/wechat-qr.jpg" alt="搜搜原声 SSOST 微信公众号二维码" width="430" height="430" loading="lazy" decoding="async">
         <div class="foot-wechat-copy">
           <h4>搜搜原声 SSOST · 微信公众号</h4>
           <p>震撼磅礴的史诗音乐，匠心出品的厂牌音乐，汇集影视、游戏、动漫、舞台与纪录片原声音乐。扫码关注，告诉我你想要的音乐，我们来一起来探讨。感谢你的陪伴与支持！</p>
           <span class="foot-wechat-tip">长按图片识别二维码 · 微信号搜搜原声 SSOST</span>
         </div>
       </div>
+    </div>
+    <div class="foot-links">
+      <a href="https://ssost.freeflarum.com/" target="_blank" rel="noopener">论坛</a>
+      <a href="https://ssost.github.io/" target="_blank" rel="noopener">资料库</a>
+      <span class="foot-mail"><a href="mailto:ostost@foxmail.com">站长邮箱：ostost@foxmail.com</a><button id="copyMail" type="button" class="foot-copy" title="复制邮箱">复制</button></span>
+      <button id="wechatToggle" type="button" class="foot-wechat-btn" aria-expanded="false" aria-controls="wechatPanel">关注微信公众号 <span aria-hidden="true">↑</span></button>
     </div>
   </div>
 </footer>
@@ -216,7 +216,40 @@
 
 <div class="toast" id="toast" hidden></div>
 
-<script src="data/posts.js"></script>
-<script src="assets/app.js"></script>
+<script src="data/site.js" defer></script>
+<script src="assets/app.js" defer></script>
+<script>
+/* 完整目录较重，等首屏渲染完再异步加载，不阻塞打开速度 */
+(function () {
+  var catalogRequested = false;
+  function loadCatalog() {
+    if (catalogRequested) return;
+    catalogRequested = true;
+    var s = document.createElement("script");
+    s.src = "data/catalog.js";
+    s.onload = function () {
+      if (window.SSOST_ON_CATALOG) window.SSOST_ON_CATALOG(window.SSOST_CATALOG || []);
+    };
+    s.onerror = function () { console.warn("目录数据加载失败，目录栏目暂不可用"); };
+    document.head.appendChild(s);
+  }
+  function nearCatalog() {
+    var el = document.getElementById("catalog");
+    if (!el) return loadCatalog();
+    if ("IntersectionObserver" in window) {
+      var io = new IntersectionObserver(function (es) {
+        if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); loadCatalog(); }
+      }, { rootMargin: "600px" });
+      io.observe(el);
+    } else {
+      loadCatalog();
+    }
+  }
+  if ("requestIdleCallback" in window) requestIdleCallback(nearCatalog, { timeout: 2500 });
+  else setTimeout(nearCatalog, 1200);
+  /* 兜底：3 秒后无论如何都把目录补上，避免个别浏览器不触发观察器 */
+  setTimeout(loadCatalog, 3000);
+})();
+</script>
 </body>
 </html>

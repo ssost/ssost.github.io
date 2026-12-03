@@ -26,6 +26,12 @@ from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
 from pathlib import Path
 
+try:  # 同目录模块：站点数据包拆分
+    from site_payload import build_artist_index, write_site_files
+except ImportError:  # pragma: no cover
+    build_artist_index = None
+    write_site_files = None
+
 try:  # 同目录模块：艺人拆分、别名归并与索引字母
     from artist_index import (
         artist_letter,
@@ -1034,14 +1040,16 @@ def main() -> None:
         "artistLetters": build_artist_letters(posts, catalog),
     }
     out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    # 同时输出 JS 版本：本地双击 index.html 也能直接预览，不受 fetch 的 CORS 限制
-    js = out.with_suffix(".js")
-    js.write_text(
-        "window.SSOST_DATA=" + json.dumps(payload, ensure_ascii=False) + ";\n",
-        encoding="utf-8",
+
+    # 站点数据包：首屏 site.js + 延迟加载 catalog.js
+    artist_index = build_artist_index(posts, catalog, artist_letter)
+    payload["artists"] = artist_index
+    site_path, catalog_path = write_site_files(
+        payload, out.parent, artist_letter, artist_index
     )
     print(f"已写入 {out}：{len(posts)} 个主题，{len(catalog)} 条目录")
-    print(f"已写入 {js}")
+    print(f"已写入 {site_path}（{site_path.stat().st_size/1024:.0f} KB）与 {catalog_path}"
+          f"（{catalog_path.stat().st_size/1024:.0f} KB）")
 
 
 if __name__ == "__main__":

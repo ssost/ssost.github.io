@@ -5,7 +5,10 @@
   var DATA = window.SSOST_DATA || { posts: [], catalog: [], meta: {} };
   var posts = DATA.posts || [];
   var catalog = DATA.catalog || [];
+  var catalogLoaded = !!(DATA.catalog && DATA.catalog.length);
   var ARTIST_LETTERS = DATA.artistLetters || {};
+  var LETTER_BY_ARTIST = {};
+  (DATA.artists || []).forEach(function (a) { if (a.letter) LETTER_BY_ARTIST[a.name] = a.letter; });
   var ARTIST_ALIASES = DATA.artistAliases || {};
 
   var $ = function (id) { return document.getElementById(id); };
@@ -95,6 +98,11 @@
   var artists = [], labels = [], genres = [], tagCounts = {};
 
   function buildArtists() {
+    // 构建期已算好艺人索引（更小、更快），没有时才回退到运行时统计
+    if (DATA.artists && DATA.artists.length) {
+      artists = DATA.artists.map(function (a) { return { name: a.name, count: a.count }; });
+      return;
+    }
     var map = {};
     function add(name, item) {
       name = String(name || "").trim();
@@ -147,7 +155,7 @@
 
   function groupKey(name) {
     /* 索引字母由构建期计算：中文取首字拼音首字母（徐嘉良 → X），韩文等归 # */
-    var letter = ARTIST_LETTERS[name];
+    var letter = LETTER_BY_ARTIST[name] || ARTIST_LETTERS[name];
     if (letter) return letter;
     var ch = String(name || "").charAt(0);
     return /[a-zA-Z]/.test(ch) ? ch.toUpperCase() : "#";
@@ -329,7 +337,7 @@
   function coverHtml(item) {
     var fallback = '<div class="cover-fallback" style="display:none">' + esc((item.artist || "原声").slice(0, 8)) + "</div>";
     if (item.cover) {
-      return '<img src="' + esc(item.cover) + '" alt="" loading="lazy" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' + fallback;
+      return '<img src="' + esc(item.cover) + '" alt="" loading="lazy" decoding="async" onerror="this.style.display=\'none\';this.nextElementSibling.style.display=\'grid\'">' + fallback;
     }
     return '<div class="cover-fallback">原声<br>收藏</div>';
   }
@@ -399,11 +407,13 @@
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
     }).join("");
     $("modalSummary").textContent = p.summary || "该专辑暂无简介，点击下方可前往论坛阅读完整内容。";
-    $("modalLink").href = p.url || "https://ssost.freeflarum.com/";
+    $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
 
     // 城通网盘：有真实地址给链接，VIP 条目按文档文字提示展示
     var drive = p.drive || {};
-    var driveText = String(drive.text || "").trim();
+    var driveText = drive.vip
+      ? "SSOSTVIP成员查看(搜搜原声微信公众号私信：赞助)"
+      : String(drive.text || "").trim();
     var driveLink = String(drive.link || "").trim();
     var driveBtn = $("modalDrive");
     var driveTip = $("modalDriveText");
@@ -457,6 +467,12 @@
     });
   }
   function renderCatalog() {
+    if (!catalogLoaded) {
+      $("catalogBody").innerHTML = "";
+      $("catalogEmpty").hidden = true;
+      $("catalogPager").innerHTML = '<span>目录数据加载中…</span>';
+      return;
+    }
     var list = filteredCatalog();
     var pages = Math.max(1, Math.ceil(list.length / 20));
     if (state.catalogPage > pages) state.catalogPage = pages;
@@ -640,9 +656,17 @@
     }, 180);
   });
 
+  window.SSOST_ON_CATALOG = function (items) {
+    catalog = items || [];
+    catalogLoaded = catalog.length > 0;
+    buildFormats();
+    renderCatalog();
+  };
+
   function boot() {
     initTheme();
     applyViewportLimits();
+    document.body.classList.remove("is-loading");
     if (!posts.length && !catalog.length) {
       $("albumGrid").innerHTML = '<div class="album-empty">数据尚未生成。请先运行 <code>python tools/fetch_posts.py</code>，再刷新本页。</div>';
       $("artistGrid").innerHTML = '<div class="artist-empty">等待数据同步…</div>';

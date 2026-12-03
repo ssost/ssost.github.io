@@ -83,10 +83,16 @@ def main() -> int:
 
     payload["meta"]["coverCount"] = sum(1 for p in posts if p.get("cover"))
     data_path.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
-    data_path.with_suffix(".js").write_text(
-        "window.SSOST_DATA=" + json.dumps(payload, ensure_ascii=False) + ";\n", encoding="utf-8"
-    )
+
+    # 同步站点分包（site.js / catalog.js）
+    from artist_index import artist_letter
+    from site_payload import build_artist_index, write_site_files
+
+    index = build_artist_index(posts, payload.get("catalog", []), artist_letter)
+    payload["artists"] = index
+    site_path, catalog_path = write_site_files(payload, ROOT / "data", artist_letter, index)
     print(f"已更新数据：{payload['meta']['coverCount']} / {len(posts)} 张有本地封面")
+    print(f"已更新 {site_path.name} 与 {catalog_path.name}")
     return 0
 
 
