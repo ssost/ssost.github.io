@@ -4,6 +4,14 @@
 
   var DATA = window.SSOST_DATA || { posts: [], catalog: [], meta: {} };
   var posts = window.SSOST_ALBUMS || [];
+  var seenPostIds = Object.create(null);
+  posts = posts.filter(function (p) {
+    if (!p || !p.id) return false;
+    var key = p.id + "|" + (p.no || "") + "|" + (p.title || "");
+    if (seenPostIds[key]) return false;
+    seenPostIds[key] = 1;
+    return true;
+  });
   var catalog = window.SSOST_CATALOG || [];
   var catalogLoaded = !!(DATA.catalog && DATA.catalog.length);
   var albumChunk = 1;          /* 已加载的专辑分片数 */
@@ -150,7 +158,14 @@
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "zh"); });
   }
 
+  var LABEL_LETTER = {};
   function buildLabels() {
+    /* 构建期已算好厂牌索引（含首字母），直接用 */
+    if (DATA.labelIndex && DATA.labelIndex.length) {
+      labels = DATA.labelIndex.map(function (l) { return { name: l.name, count: l.count }; });
+      DATA.labelIndex.forEach(function (l) { if (l.letter) LABEL_LETTER[l.name] = l.letter; });
+      return;
+    }
     var map = DATA.labelCounts || null;
     if (!map) {
       map = {};
@@ -253,6 +268,22 @@
     $("artistMore").hidden = list.length <= state.artistLimit;
     $("artistMore").innerHTML = "显示全部艺人（共 " + list.length + " 位） <span aria-hidden=\"true\">↓</span>";
   }
+  /* 清除全部筛选条件（新碟 / 艺人 / 厂牌 / 类型） */
+  function clearAllFilters() {
+    state.artist = ""; state.label = ""; state.tags = []; state.genre = "";
+    resetLimit("album");
+    applyAllFilters();
+    toast("已清除全部筛选");
+  }
+
+  /* 右下角浮动「清除筛选」按钮：仅在有筛选条件时显示 */
+  function syncClearFab() {
+    var fab = $("clearFilterFab");
+    if (!fab) return;
+    var active = !!(state.artist || state.label || state.tags.length || state.genre);
+    fab.hidden = !active;
+  }
+
   function writeHash() {
     var parts = [];
     if (state.artist) parts.push("artist=" + encodeURIComponent(state.artist));
@@ -265,6 +296,7 @@
     writeHash();
     renderArtists(); renderLabels(); renderFilters(); renderGenres();
     renderAlbums(); updateAlbumsHint();
+    syncClearFab();
     /* 有实际筛选条件时，把剩余分片补齐，保证筛选结果覆盖全站 */
     var filtering = state.artist || state.label || state.tags.length || state.genre;
     if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
@@ -288,7 +320,15 @@
   /* ---------- 厂牌 ---------- */
   function renderLabels() {
     var q = ($("labelSearch").value || "").trim().toLowerCase();
-    var list = labels.filter(function (l) { return !q || l.name.toLowerCase().indexOf(q) >= 0; });
+    var list = labels.filter(function (l) {
+      if (!q) return true;
+      var name = l.name.toLowerCase();
+      if (name.indexOf(q) >= 0) return true;               /* 名称包含 */
+      if (name.charAt(0) === q) return true;                /* 首字符匹配 */
+      var letter = (LABEL_LETTER[l.name] || "").toLowerCase();
+      if (letter && letter === q) return true;               /* 首字母匹配（中文按拼音） */
+      return false;
+    });
     var shown = list.slice(0, state.labelLimit);
     $("labelGrid").innerHTML = shown.length ? shown.map(function (l) {
       return '<button type="button" class="chip-card' + (state.label === l.name ? " active" : "") + '" data-name="' + esc(l.name) + '">' +
@@ -376,12 +416,13 @@
   function loadNextAlbumChunk(cb) {
     if (albumsLoading || albumChunk >= albumChunksTotal) { if (cb) cb(); return; }
     albumsLoading = true;
+    /* albumChunk 表示已加载的分片数：0 号片在 HTML 里加载，这里取下一个编号 */
     var n = albumChunk;
     albumChunk += 1;
     var s = document.createElement("script");
-    s.src = "data/albums" + (n === 1 ? "" : n) + ".js";
+    s.src = "data/albums" + n + ".js";
     s.onload = function () {
-      posts = window.SSOST_ALBUMS || posts;
+      posts = dedupeAlbums(window.SSOST_ALBUMS || posts);
       albumsLoading = false;
       if (cb) cb();
     };
@@ -390,6 +431,21 @@
       if (cb) cb();
     };
     document.head.appendChild(s);
+  }
+
+  /* 按帖子 id 去重：同一张专辑被重复收录时只保留一条 */
+  function dedupeAlbums(list) {
+    var seen = Object.create(null);
+    var out = [];
+    for (var i = 0; i < list.length; i++) {
+      var p = list[i];
+      if (!p || !p.id) continue;
+      var key = p.id + "|" + (p.no || "") + "|" + (p.title || "");
+      if (seen[key]) continue;
+      seen[key] = 1;
+      out.push(p);
+    }
+    return out;
   }
 
   /* 封面懒加载：只有滚动到视口附近才真正发起图片请求，避免首屏一次拉二十多张 */
@@ -468,8 +524,7 @@
     $("albumsHint").innerHTML = "筛选：" + bits.join(" · ") + ' · <a href="#" id="clearAll" style="color:var(--muted);border-bottom:1px solid var(--line)">清除全部</a>';
     $("clearAll").addEventListener("click", function (e) {
       e.preventDefault();
-      state.artist = ""; state.label = ""; state.tags = []; state.genre = "";
-      applyAllFilters();
+      clearAllFilters();
     });
   }
 
@@ -558,8 +613,68 @@
     });
     formats = Object.keys(m).map(function (k) { return { name: k, count: m[k] }; })
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "en"); });
-    $("catalogFormat").innerHTML = '<option value="">全部格式</option>' +
-      formats.map(function (f) { return '<option value="' + esc(f.name) + '">' + esc(f.name) + "（" + f.count + "）</option>"; }).join("");
+    renderFormatList();
+  }
+
+  /* 格式下拉：自绘面板，手机端不再弹出系统选择器 */
+  function renderFormatList() {
+    var list = $("catalogFormatList");
+    if (!list) return;
+    if (!catalogLoaded) {
+      list.innerHTML = '<div class="dropdown-loading">格式列表加载中…</div>';
+      var lab = $("catalogFormatLabel");
+      if (lab) lab.textContent = state.catalogFormat || "全部格式";
+      return;
+    }
+    var html = '<button type="button" class="dropdown-item' + (state.catalogFormat ? "" : " active") +
+      '" data-format="" role="option" aria-selected="' + (state.catalogFormat ? "false" : "true") + '">' +
+      '<span>全部格式</span><em>' + catalog.length + '</em></button>';
+    html += formats.map(function (f) {
+      var active = state.catalogFormat === f.name;
+      return '<button type="button" class="dropdown-item' + (active ? " active" : "") +
+        '" data-format="' + esc(f.name) + '" role="option" aria-selected="' + (active ? "true" : "false") + '">' +
+        '<span>' + esc(f.name) + '</span><em>' + f.count + '</em></button>';
+    }).join("");
+    list.innerHTML = html;
+    Array.prototype.forEach.call(list.querySelectorAll(".dropdown-item"), function (btn) {
+      btn.addEventListener("click", function () {
+        state.catalogFormat = btn.getAttribute("data-format");
+        state.catalogPage = 1;
+        closeFormatDropdown();
+        renderFormatList();
+        renderCatalog();
+      });
+    });
+    var label = $("catalogFormatLabel");
+    if (label) label.textContent = state.catalogFormat || "全部格式";
+  }
+
+  function openFormatDropdown() {
+    var panel = $("catalogFormatPanel");
+    var toggle = $("catalogFormatToggle");
+    if (!panel) return;
+    panel.hidden = false;
+    panel.classList.add("open");
+    toggle.setAttribute("aria-expanded", "true");
+    document.body.classList.add("dropdown-open");
+    if (!$("dropdownMask")) {
+      var mask = document.createElement("div");
+      mask.className = "dropdown-mask";
+      mask.id = "dropdownMask";
+      mask.addEventListener("click", closeFormatDropdown);
+      document.body.appendChild(mask);
+    }
+  }
+  function closeFormatDropdown() {
+    var panel = $("catalogFormatPanel");
+    var toggle = $("catalogFormatToggle");
+    if (!panel) return;
+    panel.hidden = true;
+    panel.classList.remove("open");
+    toggle.setAttribute("aria-expanded", "false");
+    document.body.classList.remove("dropdown-open");
+    var mask = $("dropdownMask");
+    if (mask) mask.remove();
   }
   function filteredCatalog() {
     var q = state.catalogQuery.toLowerCase();
@@ -689,9 +804,24 @@
       }
     });
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
-    $("catalogFormat").addEventListener("change", function () {
-      state.catalogFormat = this.value; state.catalogPage = 1;
-      renderCatalog();
+    var fab = $("clearFilterFab");
+    if (fab) fab.addEventListener("click", clearAllFilters);
+    var fmtToggle = $("catalogFormatToggle");
+    if (fmtToggle) {
+      fmtToggle.addEventListener("click", function (e) {
+        e.stopPropagation();
+        var panel = $("catalogFormatPanel");
+        if (panel.hidden) openFormatDropdown(); else closeFormatDropdown();
+      });
+    }
+    var fmtClose = $("catalogFormatClose");
+    if (fmtClose) fmtClose.addEventListener("click", closeFormatDropdown);
+    document.addEventListener("click", function (e) {
+      var dd = $("formatDropdown");
+      if (dd && !dd.contains(e.target)) closeFormatDropdown();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape") closeFormatDropdown();
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (el) { el.addEventListener("click", closeModal); });
     document.addEventListener("keydown", function (e) {

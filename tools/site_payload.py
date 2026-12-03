@@ -61,6 +61,17 @@ def build_artist_index(posts: list[dict], catalog: list[dict], letter_fn) -> lis
     return items
 
 
+def build_label_index(labels: dict[str, int], letter_fn) -> list[dict]:
+    """厂牌索引：附带首字母（中文取拼音首字母，其余取首字符大写）。"""
+    items = []
+    for name, cnt in labels.items():
+        if not name:
+            continue
+        items.append({"name": name, "count": cnt, "letter": letter_fn(name)})
+    items.sort(key=lambda x: (-x["count"], x["name"]))
+    return items
+
+
 def build_counts(posts: list[dict]) -> dict[str, dict[str, int]]:
     """构建期统计标签 / 厂牌 / 类型，前端直接用，无需遍历全部专辑。"""
     tags: dict[str, int] = {}
@@ -146,7 +157,9 @@ def write_site_files(
         "artists": artist_index if artist_index is not None else payload.get("artists", []),
         "artistAliases": payload.get("artistAliases", {}),
     }
-    core.update(build_counts(posts))
+    counts = build_counts(posts)
+    core.update(counts)
+    core["labelIndex"] = build_label_index(counts["labelCounts"], letter_fn)
     site_path = out_dir / "site.js"
     site_path.write_text("window.SSOST_DATA=" + dumps(core) + ";\n", encoding="utf-8")
 
