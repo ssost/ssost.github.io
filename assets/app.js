@@ -500,7 +500,8 @@
   }
 
   function initStats() {
-    var values = [posts.length, catalog.length, artists.length, "24h"];
+    var total = (DATA.meta && DATA.meta.catalogCount) || catalog.length;
+    var values = [posts.length, total, artists.length, "24h"];
     Array.prototype.forEach.call($("heroStats").querySelectorAll("strong"), function (el, i) { el.textContent = values[i]; });
     var withCover = posts.filter(function (p) { return p.cover; });
     if (withCover.length) {
@@ -661,6 +662,8 @@
     catalogLoaded = catalog.length > 0;
     buildFormats();
     renderCatalog();
+    var stats = $("heroStats").querySelectorAll("strong");
+    if (stats[1]) stats[1].textContent = catalog.length || (DATA.meta && DATA.meta.catalogCount) || 0;
   };
 
   function boot() {
