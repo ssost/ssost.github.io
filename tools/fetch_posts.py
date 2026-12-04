@@ -3,12 +3,12 @@
 """从搜搜原声 Flarum 论坛抓取数据，生成静态站点的 data/posts.json。
 
 用法：
-    python tools/fetch_posts.py                 # 抓取最近 150 个主题 + 总目录
-    python tools/fetch_posts.py --limit 400     # 抓取更多主题
+    python tools/fetch_posts.py                 # 增量抓取新贴（默认，按发帖时间）
+    python tools/fetch_posts.py --full          # 全量重抓（维护时用）
     python tools/fetch_posts.py --out path.json # 指定输出文件
 
-GitHub Actions 会每天自动运行本脚本并提交 posts.json。
-你只需要在论坛正常发帖，网站内容就会自动更新。
+GitHub Actions 每 24 小时自动运行一次。默认只抓「最新发帖」里尚未抓过的新主题，
+旧主题直接复用 data/posts.json 已有数据，不再重复请求正文。
 """
 
 from __future__ import annotations
@@ -595,8 +595,37 @@ def parse_catalog_title(item: dict, title: str) -> None:
         item["year"] = year or parse_year("", title) or (ym.group(0).strip("()") if ym else "")
 
 
+def catalog_sort_key(x: dict) -> tuple:
+    """目录排序：编号倒序 01030 → 00001，随后 T0300 → T0001，其他置后。"""
+    no = str(x.get("no", ""))
+    if re.fullmatch(r"\d{5}", no):
+        return (0, -int(no), "")
+    if re.fullmatch(r"T\d+", no, re.I):
+        return (1, -int(re.sub(r"\D", "", no)), "")
+    return (2, 0, no)
+
+
+def _fill_tag_names(page: dict, tag_names: dict[str, str]) -> None:
+    """从列表接口的 included 中收集 slug → 显示名映射。"""
+    for inc in page.get("included", []):
+        if inc.get("type") == "tags":
+            tag_names[inc["id"]] = inc.get("attributes", {}).get("slug", inc["id"])
+
+
+def _ensure_tag_names(tag_names: dict[str, str]) -> None:
+    """included 没带标签时，单独请求标签接口兜底。"""
+    if tag_names:
+        return
+    try:
+        tag_page = get_json(f"{API}/tags")
+        for t in tag_page.get("data", []):
+            tag_names[t["id"]] = t.get("attributes", {}).get("slug", t["id"])
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def fetch_all_discussions() -> tuple[list[dict], dict[str, str]]:
-    """分页抓取全站主题（列表接口，每页 50），并处理标签名映射。"""
+    """全量抓取主题列表（--full 维护模式，按发帖时间倒序）。"""
     all_discussions: list[dict] = []
     tag_names: dict[str, str] = {}
     offset = 0
@@ -604,12 +633,10 @@ def fetch_all_discussions() -> tuple[list[dict], dict[str, str]]:
     while True:
         page = get_json(
             f"{API}/discussions?page%5Blimit%5D={page_size}"
-            f"&page%5Boffset%5D={offset}&sort=-lastPostedAt"
+            f"&page%5Boffset%5D={offset}&sort=-createdAt"
         )
         batch = page.get("data", [])
-        for inc in page.get("included", []):
-            if inc.get("type") == "tags":
-                tag_names[inc["id"]] = inc.get("attributes", {}).get("slug", inc["id"])
+        _fill_tag_names(page, tag_names)
         all_discussions.extend(batch)
         print(f"  主题列表 {offset + len(batch)} / {page['meta']['page'].get('total', '?')}", flush=True)
         if len(batch) < page_size:
@@ -617,14 +644,39 @@ def fetch_all_discussions() -> tuple[list[dict], dict[str, str]]:
         offset += page_size
         if offset > 5000:  # 安全阀
             break
-    if not tag_names:
-        try:
-            tag_page = get_json(f"{API}/tags")
-            for t in tag_page.get("data", []):
-                tag_names[t["id"]] = t.get("attributes", {}).get("slug", t["id"])
-        except Exception:  # noqa: BLE001
-            pass
+    _ensure_tag_names(tag_names)
     return all_discussions, tag_names
+
+
+def fetch_new_discussions(
+    known_ids: set[str], page_size: int = 50, max_pages: int = 40
+) -> tuple[list[dict], dict[str, str], int]:
+    """按「最新发帖」只抓新增主题；遇到整页都是已抓过的主题就停止。
+
+    对应论坛页面的 ?sort=newest（API 参数 sort=-createdAt，按发帖时间而非最后回复时间）。
+    返回 (新主题列表, 标签映射, 扫描过的主题数)。
+    """
+    fresh: list[dict] = []
+    tag_names: dict[str, str] = {}
+    offset = 0
+    scanned = 0
+    for _ in range(max_pages):
+        page = get_json(
+            f"{API}/discussions?page%5Blimit%5D={page_size}"
+            f"&page%5Boffset%5D={offset}&sort=-createdAt"
+        )
+        batch = page.get("data", [])
+        _fill_tag_names(page, tag_names)
+        scanned += len(batch)
+        newly = [d for d in batch if str(d.get("id", "")) not in known_ids]
+        fresh.extend(newly)
+        total = page["meta"]["page"].get("total", "?")
+        print(f"  最新发帖扫描 {scanned} / {total}，新增 {len(fresh)}", flush=True)
+        if len(batch) < page_size or not newly:
+            break
+        offset += page_size
+    _ensure_tag_names(tag_names)
+    return fresh, tag_names, scanned
 
 
 def build_catalog_from_discussions(discussions: list[dict], tag_names: dict[str, str]) -> list[dict]:
@@ -668,16 +720,7 @@ def build_catalog_from_discussions(discussions: list[dict], tag_names: dict[str,
         item["tags"] = [tag_names[i] for i in ids if i in tag_names]
         items.append(item)
 
-    def sort_key(x: dict) -> tuple:
-        """编号倒序：01030 → 00001，随后 T0300 → T0001，其他条目置后。"""
-        no = x["no"]
-        if re.fullmatch(r"\d{5}", no):
-            return (0, -int(no), "")
-        if re.fullmatch(r"T\d+", no, re.I):
-            return (1, -int(re.sub(r"\D", "", no)), "")
-        return (2, 0, no)
-
-    items.sort(key=sort_key)
+    items.sort(key=catalog_sort_key)
     return items
 
 
@@ -986,10 +1029,11 @@ def apply_artist_canonical(posts: list[dict], catalog: list[dict]) -> dict[str, 
 
 def main() -> None:
     parser = argparse.ArgumentParser()
-    parser.add_argument("--limit", type=int, default=300, help="读取正文的主题数（默认 300；传 0 表示全量）")
+    parser.add_argument("--limit", type=int, default=0, help="读取正文的主题数上限（0 表示不限；仅 --full 时有效）")
     parser.add_argument("--cover-limit", type=int, default=500, help="最多下载多少张封面（控制仓库体积）")
     parser.add_argument("--out", type=str, default="", help="输出 JSON 路径")
     parser.add_argument("--no-covers", action="store_true", help="不下载封面到本地")
+    parser.add_argument("--full", action="store_true", help="全量重抓所有主题（默认只增量抓新贴）")
     args = parser.parse_args()
 
     root = Path(__file__).resolve().parent.parent
@@ -1002,19 +1046,37 @@ def main() -> None:
     if ref.get("albums"):
         print(f"已载入腾讯文档权威目录 {len(ref['albums'])} 条，用于校正艺人与格式")
 
-    print("正在抓取全站主题列表（目录将覆盖全部主题）…")
-    all_discussions, tag_names = fetch_all_discussions()
-    discussions = all_discussions[: args.limit] if args.limit > 0 else all_discussions
+    # 增量模式：已有 posts.json 时只抓新贴，旧贴正文不再重复请求
+    old_posts: list[dict] = []
+    old_catalog: list[dict] = []
+    existing_meta: dict = {}
+    if out.exists() and not args.full:
+        try:
+            existing = json.loads(out.read_text(encoding="utf-8"))
+            old_posts = existing.get("posts") or []
+            old_catalog = existing.get("catalog") or []
+            existing_meta = existing.get("meta") or {}
+        except Exception as exc:  # noqa: BLE001
+            print(f"旧数据读取失败，改为全量抓取：{exc}")
 
-    # 已抓主题标题里的 [编号] → 真实帖子地址，兼容旧逻辑
-    known_urls: dict[str, str] = {}
-    for d in all_discussions:
-        m = re.match(r"^\[(\d{5})\]", d.get("attributes", {}).get("title", ""))
-        if m:
-            known_urls[m.group(1)] = f"{BASE}/d/{d['id']}"
+    if old_posts:
+        known_ids = {str(p.get("id", "")) for p in old_posts}
+        known_ids.update(
+            str(i["discussionId"]) for i in old_catalog if i.get("discussionId")
+        )
+        print(f"已有 {len(old_posts)} 篇正文，按最新发帖增量抓取新贴…", flush=True)
+        discussions, tag_names, scanned = fetch_new_discussions(known_ids)
+        if args.limit > 0:
+            discussions = discussions[: args.limit]
+    else:
+        print("正在抓取全站主题列表（目录将覆盖全部主题）…", flush=True)
+        discussions, tag_names = fetch_all_discussions()
+        if args.limit > 0:
+            discussions = discussions[: args.limit]
+        scanned = len(discussions)
 
-    print(f"全站 {len(all_discussions)} 个主题；读取最近 {len(discussions)} 个主题的正文…")
-    posts: list[dict] = []
+    print(f"扫描 {scanned} 个主题，本次需读取正文 {len(discussions)} 个（旧贴复用本地数据）…")
+    fresh_posts: list[dict] = []
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {
             pool.submit(fetch_post, d["relationships"]["firstPost"]["data"]["id"]): d
@@ -1024,16 +1086,21 @@ def main() -> None:
         for future in as_completed(futures):
             disc = futures[future]
             try:
-                posts.append(build_post(disc, future.result(), tag_names, ref))
+                fresh_posts.append(build_post(disc, future.result(), tag_names, ref))
             except Exception as exc:  # noqa: BLE001
                 print(f"  跳过 {disc.get('id')}: {exc}")
-    posts.sort(key=lambda x: x.get("createdAt", ""), reverse=True)
     # 只保留带编号的专辑贴（排除目录帖、公告等）
-    album_posts = [p for p in posts if p.get("no")]
-    skipped = len(posts) - len(album_posts)
+    album_posts = [p for p in fresh_posts if p.get("no")]
+    skipped = len(fresh_posts) - len(album_posts)
     if skipped:
         print(f"已排除 {skipped} 个非专辑主题（无编号）")
-    posts = album_posts
+
+    # 新旧合并：新贴覆盖同 id 旧贴，按发帖时间倒序
+    by_id = {str(p.get("id", "")): p for p in old_posts}
+    for p in album_posts:
+        by_id[str(p.get("id", ""))] = p
+    posts = sorted(by_id.values(), key=lambda x: x.get("createdAt", ""), reverse=True)
+    print(f"本次新增 {len(album_posts)} 篇，现有 {len(posts)} 篇专辑正文")
 
     if not args.no_covers:
         limit = args.cover_limit if args.cover_limit > 0 else 0
@@ -1041,9 +1108,13 @@ def main() -> None:
         n = download_covers(posts, root / "assets" / "covers", limit=limit)
         print(f"已保存 {n} 张新封面到 assets/covers/")
 
-    print("正在用全站主题构建目录…")
-    catalog = build_catalog_from_discussions(all_discussions, tag_names)
-    print(f"目录共 {len(catalog)} 条（按编号倒序，覆盖论坛全部主题）")
+    print("正在合并目录…")
+    fresh_catalog = build_catalog_from_discussions(discussions, tag_names)
+    by_key = {str(i.get("discussionId") or i.get("no") or ""): i for i in old_catalog}
+    for i in fresh_catalog:
+        by_key[str(i.get("discussionId") or i.get("no") or "")] = i
+    catalog = sorted(by_key.values(), key=catalog_sort_key)
+    print(f"目录共 {len(catalog)} 条（新增 {len(fresh_catalog)} 条，覆盖论坛全部主题）")
     enrich_catalog_from_posts(catalog, posts, root / "data" / "catalog_meta.json", ref)
     artist_map = apply_artist_canonical(posts, catalog)
 
@@ -1051,7 +1122,11 @@ def main() -> None:
         "meta": {
             "site": "搜搜原声 SSOST",
             "forum": BASE,
-            "generatedAt": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+            "generatedAt": (
+                existing_meta.get("generatedAt")
+                if not args.full and not album_posts and existing_meta.get("generatedAt")
+                else datetime.now(timezone.utc).isoformat(timespec="seconds")
+            ),
             "postCount": len(posts),
             "catalogCount": len(catalog),
             "tagGroups": TAG_GROUPS,

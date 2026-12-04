@@ -38,8 +38,9 @@ jobs:
             echo "未配置 TDOC_OAUTH_ACCESS_TOKEN，跳过（保留快照）"
           fi
 
-      - name: 抓取论坛数据
-        run: python tools/fetch_posts.py --limit 0 --cover-limit 500
+      - name: 抓取论坛数据（增量：只抓最新发帖中的新贴）
+        # 按 ?sort=newest 扫描，遇到已抓过的主题即停；旧贴复用 posts.json，不重复请求正文
+        run: python tools/fetch_posts.py --cover-limit 500
 
       - name: 同步网盘链接到新碟数据
         env:
