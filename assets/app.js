@@ -717,11 +717,11 @@
       return true;
     });
   }
-  /* 专辑名中 " - " 之后的外文部分，与英文名字段一样用次要字色显示 */
+  /* 专辑名中 " - " 之后的译名：去掉连字符改用空格，默认同行显示，过长时自然换行 */
   function albumTitleHtml(c) {
     var parts = String(c.album || "").split(" - ");
     var html = esc(parts[0]);
-    if (parts.length > 1) html += ' - <span class="album-sub">' + esc(parts.slice(1).join(" - ")) + "</span>";
+    if (parts.length > 1) html += ' <span class="album-sub">' + esc(parts.slice(1).join(" - ")) + "</span>";
     if (c.english) html += ' <span class="album-sub">' + esc(c.english) + "</span>";
     return html;
   }

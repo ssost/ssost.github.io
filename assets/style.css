@@ -438,7 +438,7 @@ html[data-theme="light"] .vinyl {
 .catalog-table .c-no { color: var(--muted); font-family: ui-monospace, SFMono-Regular, Consolas, monospace; font-size: 11px; }
 .catalog-table .c-artist { color: var(--gold); font-weight: 600; white-space: nowrap; }
 .catalog-table .c-album { color: var(--text-2); }
-.catalog-table .c-album .album-sub { color: var(--muted); font-size: 11px; }
+.catalog-table .c-album .album-sub { color: var(--muted); font-size: 11px; white-space: nowrap; }
 .catalog-table .c-format { color: var(--gold); font-size: 11px; white-space: nowrap; }
 .catalog-table .c-link { text-align: right; color: var(--muted); }
 .catalog-table .c-link a:hover { color: var(--gold); }
@@ -696,7 +696,7 @@ body.is-loading .genre-grid { opacity: .3; }
     grid-column: 1 / -1; grid-row: 2; font-size: 12px; line-height: 1.4; color: var(--text-2);
     margin-top: 1px;
   }
-  .catalog-table .c-album .album-sub { display: block; font-size: 10.5px; margin-top: 1px; }
+  .catalog-table .c-album .album-sub { font-size: 10.5px; }
   .catalog-table .c-link { grid-column: 4; grid-row: 1; text-align: right; align-self: center; }
 
   .topbar { padding: 0 18px; }
