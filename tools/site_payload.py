@@ -96,7 +96,11 @@ def trim_drive(drive: dict) -> dict:
     if link:
         return {"link": link, "text": ""}
     if drive.get("vip") or text.startswith("SSOSTVIP"):
-        return {"link": "", "vip": 1}
+        out = {"link": "", "vip": 1}
+        tip = str(drive.get("tipLink") or drive.get("hint") or "").strip()
+        if tip and not tip.startswith("javascript:"):
+            out["tipLink"] = tip
+        return out
     return {"link": "", "text": text}
 
 

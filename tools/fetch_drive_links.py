@@ -311,12 +311,60 @@ def apply_to_posts(posts_path: Path, ref: dict) -> int:
         new_drive = {"link": drive.get("link", ""), "text": drive.get("text", "")}
         if drive.get("vip"):
             new_drive = {"link": "", "vip": 1}
+            if drive.get("tipLink"):
+                new_drive["tipLink"] = drive["tipLink"]
         if p.get("drive") != new_drive:
             p["drive"] = new_drive
             changed += 1
     if changed:
         posts_path.write_text(
             json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8"
+        )
+    return changed
+
+
+def apply_to_details(details_path: Path, posts_path: Path) -> int:
+    """把 posts.json 的网盘信息同步到 details.js（弹窗实际读它）。
+
+    details.js 由 fetch_posts.py 生成，若在本脚本之后没有重新生成，
+    弹窗会读到旧的空 drive。这里直接按 id 补齐 drive 字段。
+    """
+    if not details_path.exists() or not posts_path.exists():
+        return 0
+    try:
+        raw = details_path.read_text(encoding="utf-8")
+        prefix = "window.SSOST_DETAILS="
+        if not raw.startswith(prefix):
+            return 0
+        payload = json.loads(raw[len(prefix):].rstrip().rstrip(";"))
+        posts_payload = json.loads(posts_path.read_text(encoding="utf-8"))
+    except Exception:  # noqa: BLE001
+        return 0
+
+    posts = posts_payload.get("posts", [])
+    changed = 0
+    for p in posts:
+        pid = str(p.get("id", ""))
+        if not pid or pid not in payload:
+            continue
+        drive = p.get("drive") or {}
+        new_drive = {
+            "link": str(drive.get("link") or ""),
+            "text": str(drive.get("text") or ""),
+        }
+        if drive.get("vip"):
+            new_drive = {"link": "", "vip": 1}
+            if drive.get("tipLink"):
+                new_drive["tipLink"] = drive["tipLink"]
+        if payload[pid].get("drive") != new_drive:
+            payload[pid]["drive"] = new_drive
+            changed += 1
+    if changed:
+        details_path.write_text(
+            prefix
+            + json.dumps(payload, ensure_ascii=False, separators=(",", ":"))
+            + ";\n",
+            encoding="utf-8",
         )
     return changed
 
@@ -360,7 +408,9 @@ def main() -> int:
 
     if args.apply_only:
         changed = apply_to_posts(POSTS_PATH, ref)
+        details_changed = apply_to_details(ROOT / "data" / "details.js", POSTS_PATH)
         print(f"✓ 已把网盘信息同步到 posts.json {changed} 条")
+        print(f"✓ 已同步到 details.js（弹窗）{details_changed} 条")
         return 0
 
     if not os.environ.get("TENCENT_DOCS_COOKIE", "").strip():
@@ -379,9 +429,11 @@ def main() -> int:
     REF_PATH.write_text(json.dumps(ref, ensure_ascii=False, indent=1), encoding="utf-8")
 
     posts_changed = apply_to_posts(POSTS_PATH, ref)
+    details_changed = apply_to_details(ROOT / "data" / "details.js", POSTS_PATH)
 
     print(f"✓ 已更新网盘信息 {updated} 条（抓取 {len(rows)} 条编号）")
     print(f"✓ 已同步到 posts.json {posts_changed} 条")
+    print(f"✓ 已同步到 details.js（弹窗）{details_changed} 条")
     if mismatch:
         print(f"⚠ 标题与快照不一致已跳过 {mismatch_count} 条：")
         for line in mismatch[:8]:

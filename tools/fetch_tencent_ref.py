@@ -21,11 +21,17 @@ import subprocess
 import sys
 from pathlib import Path
 
+# 优先用仓库内的 MCP 客户端副本（GitHub Actions / 无宿主环境可用），
+# 回退到本机 WorkBuddy 插件目录里的原件（本地开发时用宿主注入票据）。
+TOOLS_DIR = Path(__file__).resolve().parent
+SCRIPT = TOOLS_DIR / "tdoc_mcp.py"
 SKILL_DIR = Path(
     r"C:\Users\ASUS\.workbuddy\plugins\cache\workbuddy-builtin\tencent-docs-plugin"
     r"\5.11.3-wb.43806934.gecace0f7.ha395516167d4\skills\tencent-docs"
 )
-SCRIPT = SKILL_DIR / "tencentdocs.py"
+if not SCRIPT.exists():
+    SCRIPT = SKILL_DIR / "tencentdocs.py"
+WORKDIR = SCRIPT.parent
 FILE_ID = "DQnRNc0xUY1doeE1Z"
 SHEETS = [
     ("BB08J2", "原声音乐", ["标题", "日期", "格式", "类型", "城通网盘链接"]),
@@ -45,10 +51,20 @@ def call(sheet_id: str, fields: list[str], offset: int, limit: int = 100) -> dic
     }
     if fields:
         args["field_titles"] = fields
+    # Actions 环境用 Secret 里的 token；本地环境由宿主注入，这里不传环境变量，
+    # 让子进程继承当前环境即可。
+    import os
+
+    env = os.environ.copy()
+    if os.environ.get("TDOC_OAUTH_ACCESS_TOKEN"):
+        # 独立 token 模式：清掉宿主痕迹，避免脚本误判为宿主托管而忽略显式 token
+        env.pop("CODEBUDDY_MCP_CONFIG", None)
+        env.pop("WORKBUDDY_CONFIG_DIR", None)
     proc = subprocess.run(
-        ["python", str(SCRIPT), "tdoc_call", "tencent-docs", "smartsheet.list_records",
+        [sys.executable, str(SCRIPT), "tdoc_call", "tencent-docs", "smartsheet.list_records",
          json.dumps(args, ensure_ascii=False)],
-        cwd=str(SKILL_DIR),
+        cwd=str(WORKDIR),
+        env=env,
         capture_output=True,
         text=True,
         encoding="utf-8",
@@ -85,7 +101,7 @@ def pick_drive(vals: dict[str, object]) -> dict[str, object]:
 
     统一形态：
       有真实地址 → {"link": 地址, "text": ""}
-      会员专享   → {"vip": 1}（文字由前端统一渲染）
+      会员专享   → {"vip": 1, "tipLink": 文档单元格的超链接}（文字由前端统一渲染）
     """
     for key in ("城通网盘", "城通网盘链接", "SSOSTVIP", "网盘链接"):
         raw = vals.get(key)
@@ -95,9 +111,13 @@ def pick_drive(vals: dict[str, object]) -> dict[str, object]:
             for item in raw:
                 if isinstance(item, dict) and item.get("link"):
                     text = item.get("text", "")
-                    # VIP 提示文字不带真实地址，按文字展示
+                    # VIP 提示文字：保留单元格原始超链接，前端点击可跳转
                     if "SSOSTVIP" in text:
-                        return {"link": "", "vip": 1}
+                        out = {"link": "", "vip": 1}
+                        link = item.get("link", "")
+                        if link and not link.startswith("javascript:"):
+                            out["tipLink"] = link
+                        return out
                     if not text.lower().startswith("http"):
                         return {"link": "", "text": text}
                     return {"text": text, "link": item["link"]}

@@ -439,7 +439,7 @@ def normalize_drive(drive: dict) -> dict:
     """统一城通网盘字段形态。
 
     有真实地址 → {link, text}
-    会员专享   → {vip: 1}（文字由前端统一渲染，前端会补上 VIP 提示文案）
+    会员专享   → {vip: 1, tipLink?}（文字由前端统一渲染，tipLink 为文档单元格原链接）
     """
     drive = drive or {}
     if not isinstance(drive, dict):
@@ -449,7 +449,11 @@ def normalize_drive(drive: dict) -> dict:
     if link:
         return {"link": link, "text": ""}
     if drive.get("vip") or text.startswith("SSOSTVIP"):
-        return {"link": "", "vip": 1}
+        out = {"vip": 1, "link": ""}
+        tip = str(drive.get("tipLink") or drive.get("hint") or "").strip()
+        if tip and not tip.startswith("javascript:"):
+            out["tipLink"] = tip
+        return out
     if text:
         return {"link": "", "text": text}
     return {}
