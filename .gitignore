@@ -10,5 +10,7 @@ Thumbs.db
 # 本地调试产物（不上传）
 _tmp*.html
 _dom_check.html
+# 艺人栏方案 A–E 预览页，仅供本地选样式用
+preview-artists.html
 shot-*.png
 tools/_blob_cache.json

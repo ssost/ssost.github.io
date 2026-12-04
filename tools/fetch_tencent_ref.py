@@ -16,6 +16,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import subprocess
 import sys
@@ -228,8 +229,28 @@ def main() -> int:
                 break
         counts[sheet_name] = offset
 
+    # 安全阀：抓取异常（鉴权失效、接口返回空页等）时绝不能用空数据覆盖已有快照
+    old_count = 0
+    if out.exists():
+        try:
+            old_count = len(json.loads(out.read_text(encoding="utf-8")).get("albums") or {})
+        except Exception:  # noqa: BLE001
+            old_count = 0
+    if not albums:
+        print(f"✗ 抓取到 0 条专辑（旧快照 {old_count} 条），拒绝覆盖，保留现有数据", file=sys.stderr)
+        return 2
+    if old_count and len(albums) < old_count * 0.8:
+        print(
+            f"✗ 专辑数从 {old_count} 骤降到 {len(albums)}（不足 80%），疑似抓取异常，"
+            f"拒绝覆盖，保留现有数据", file=sys.stderr,
+        )
+        return 2
+
     payload = {"albums": albums, "artists": artists, "counts": counts}
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    # 原子写：避免中途失败留下截断的 JSON
+    tmp = out.with_suffix(".json.tmp")
+    tmp.write_text(json.dumps(payload, ensure_ascii=False, indent=1), encoding="utf-8")
+    os.replace(tmp, out)
     print(f"已写入 {out}：专辑 {len(albums)} 条，艺人 {len(artists)} 位，明细 {counts}")
     return 0
 

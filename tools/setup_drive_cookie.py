@@ -125,7 +125,7 @@ def test_cookie(cookie: str) -> tuple[bool, str]:
 def put_secret(token: str, name: str, value: str) -> None:
     key_info = api(KEY_URL.format(repo=REPO), token)
     key_id = key_info["key_id"]
-    pub = PublicKey(key_info["key"].encode("utf-8"))
+    pub = PublicKey(base64.b64decode(key_info["key"]))
     sealed = SealedBox(pub).encrypt(value.encode("utf-8"))
     payload = {
         "encrypted_value": base64.b64encode(sealed).decode(),

@@ -23,23 +23,33 @@
   var ARTIST_ALIASES = DATA.artistAliases || {};
   var DETAILS = window.SSOST_DETAILS || null;
   var detailsRequested = false;
+  var detailsCallbacks = [];
+  var modalToken = 0;
 
-  /* 弹窗详情按需加载：首次点开专辑时下载 details.js，之后直接读缓存 */
+  /* 弹窗详情按需加载：首次点开专辑时下载 details.js，之后直接读缓存。
+     加载期间可能连点多张专辑，用回调队列保证每次点击都能收到结果。 */
   function loadDetails(cb) {
     if (DETAILS) { cb(); return; }
+    detailsCallbacks.push(cb);
     if (detailsRequested) { return; }
     detailsRequested = true;
     var s = document.createElement("script");
     s.src = "data/details.js";
     s.onload = function () {
       DETAILS = window.SSOST_DETAILS || {};
-      cb();
+      flushDetailsCallbacks();
     };
     s.onerror = function () {
       DETAILS = {};
-      cb();
+      flushDetailsCallbacks();
     };
     document.head.appendChild(s);
+  }
+
+  function flushDetailsCallbacks() {
+    var queue = detailsCallbacks;
+    detailsCallbacks = [];
+    queue.forEach(function (cb) { cb(); });
   }
 
   var $ = function (id) { return document.getElementById(id); };
@@ -101,7 +111,9 @@
       var fromUrl = new URLSearchParams(location.search).get("theme");
       saved = fromUrl || localStorage.getItem("ssost-theme");
     } catch (e) {}
-    if (saved !== "light" && saved !== "dark") saved = "dark";
+    if (saved !== "light" && saved !== "dark") {
+      saved = (window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+    }
     document.documentElement.setAttribute("data-theme", saved);
     renderThemeButton(saved);
     $("themeToggle").addEventListener("click", function () {
@@ -269,11 +281,19 @@
     $("artistMore").hidden = list.length <= state.artistLimit;
     $("artistMore").innerHTML = "显示全部艺人（共 " + list.length + " 位） <span aria-hidden=\"true\">↓</span>";
   }
-  /* 清除全部筛选条件（新碟 / 艺人 / 厂牌 / 类型） */
+  /* 清除全部筛选条件（新碟 / 艺人字母 / 厂牌 / 类型 / 目录格式 / 搜索框） */
   function clearAllFilters() {
     state.artist = ""; state.label = ""; state.tags = []; state.genre = "";
+    state.letter = ""; state.catalogFormat = ""; state.catalogQuery = ""; state.catalogPage = 1;
+    ["artistSearch", "labelSearch", "genreSearch", "catalogSearch"].forEach(function (id) {
+      var el = $(id);
+      if (el) el.value = "";
+    });
     resetLimit("album");
+    renderLetters();
+    renderFormatPop();
     applyAllFilters();
+    renderCatalog();
     toast("已清除全部筛选");
   }
 
@@ -281,28 +301,69 @@
   function syncClearFab() {
     var fab = $("clearFilterFab");
     if (!fab) return;
-    var active = !!(state.artist || state.label || state.tags.length || state.genre);
+    var active = !!(state.artist || state.label || state.tags.length || state.genre ||
+      state.letter || state.catalogFormat || state.catalogQuery);
     fab.hidden = !active;
   }
 
+  var suppressHash = false;   /* 由 hash 恢复筛选时抑制回写，避免产生循环历史记录 */
   function writeHash() {
+    if (suppressHash) return;
     var parts = [];
     if (state.artist) parts.push("artist=" + encodeURIComponent(state.artist));
     if (state.label) parts.push("label=" + encodeURIComponent(state.label));
     if (state.tags.length) parts.push("tags=" + encodeURIComponent(state.tags.join(",")));
     if (state.genre) parts.push("genre=" + encodeURIComponent(state.genre));
-    try { history.replaceState(null, "", parts.length ? "#" + parts.join("&") : "#top"); } catch (e) {}
+    /* 无筛选时用不带 hash 的地址（logo 的 #top 是导航锚点，不能代表清空筛选） */
+    var targetHash = parts.length ? "#" + parts.join("&") : "";
+    try {
+      /* pushState 让用户主动筛选进入历史，浏览器后退可逐步恢复 */
+      if (location.hash !== targetHash) {
+        history.pushState(null, "", targetHash ? location.pathname + location.search + targetHash
+          : location.pathname + location.search);
+      }
+    } catch (e) {}
   }
-  function applyAllFilters() {
-    writeHash();
+  function renderFilterViews() {
     renderArtists(); renderLabels(); renderFilters(); renderGenres();
     renderAlbums(); updateAlbumsHint();
     syncClearFab();
-    /* 有实际筛选条件时，把剩余分片补齐，保证筛选结果覆盖全站 */
+  }
+  function applyAllFilters() {
+    writeHash();
+    /* 有筛选条件但分片未齐时：先把剩余分片一次性补齐，最后统一渲染一次，
+       避免每加载一片就触发一次全量 DOM 重建 */
     var filtering = state.artist || state.label || state.tags.length || state.genre;
     if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
-      loadNextAlbumChunk(function () { applyAllFilters(); });
+      loadAllAlbumChunks(renderFilterViews);
+      return;
     }
+    renderFilterViews();
+  }
+  /* 串行补齐所有剩余专辑分片，但中途不渲染，全部完成后只回调一次 */
+  function loadAllAlbumChunks(cb) {
+    albumsLoading = true;
+    function next() {
+      if (albumChunk >= albumChunksTotal) {
+        albumsLoading = false;
+        if (cb) cb();
+        return;
+      }
+      var n = albumChunk;
+      albumChunk += 1;
+      var s = document.createElement("script");
+      s.src = "data/albums" + n + ".js";
+      s.onload = function () {
+        posts = dedupeAlbums(window.SSOST_ALBUMS || posts);
+        next();
+      };
+      s.onerror = function () {
+        albumChunk = n; albumsLoading = false;
+        if (cb) cb();
+      };
+      document.head.appendChild(s);
+    }
+    next();
   }
   function selectArtist(name) {
     state.artist = state.artist === name ? "" : name;
@@ -472,7 +533,14 @@
     return '<div class="cover-fallback">原声<br>收藏</div>';
   }
   function bindCovers(root) {
-    var imgs = (root || document).querySelectorAll("img[data-src]");
+    var scope = root || document;
+    /* 重新渲染前，先解除该容器内旧节点（含已完成懒加载的图片）的观察，避免内存持续增长 */
+    if (coverObserver) {
+      Array.prototype.forEach.call(scope.querySelectorAll("img"), function (old) {
+        coverObserver.unobserve(old);
+      });
+    }
+    var imgs = scope.querySelectorAll("img[data-src]");
     if (!imgs.length) return;
     var io = ensureCoverObserver();
     if (!io) {
@@ -537,15 +605,33 @@
   }
 
   /* ---------- 详情弹窗 ---------- */
+  var lastFocused = null;
+  function focusableInModal() {
+    var card = $("detailModal").querySelector(".modal-card");
+    if (!card) return [];
+    return Array.prototype.filter.call(
+      card.querySelectorAll('a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])'),
+      function (el) { return !el.hidden && el.offsetParent !== null; }
+    );
+  }
   function openModal(id) {
     var p = posts.filter(function (x) { return x.id === id; })[0];
     if (!p) return;
+    /* 每次打开递增令牌：详情异步到达时只渲染最后一次点击的专辑 */
+    var token = ++modalToken;
+    lastFocused = document.activeElement;
+    $("modalTitle").textContent = p.title || "";
+    $("detailModal").hidden = false;
+    document.body.style.overflow = "hidden";
+    /* 焦点移入弹窗，Tab 在弹窗内循环（焦点陷阱），关闭后归还焦点 */
+    var first = focusableInModal()[0];
+    if (first) first.focus();
     /* 详情字段（简介 / 完整标题 / 网盘）在首次点开时按需加载 */
     if (!DETAILS) {
-      $("modalTitle").textContent = p.title || "";
-      $("detailModal").hidden = false;
-      document.body.style.overflow = "hidden";
-      loadDetails(function () { renderModal(p); });
+      loadDetails(function () {
+        if (token !== modalToken || $("detailModal").hidden) return;
+        renderModal(p);
+      });
       return;
     }
     renderModal(p);
@@ -615,10 +701,28 @@
       driveTip.textContent = "";
       driveTip.removeAttribute("href");
     }
-    $("detailModal").hidden = false;
-    document.body.style.overflow = "hidden";
+    /* 弹窗是否显示由 openModal 决定；这里不再强制打开，
+       避免详情异步到达时把已被用户关闭的弹窗重新弹出 */
   }
-  function closeModal() { $("detailModal").hidden = true; document.body.style.overflow = ""; }
+  function closeModal() {
+    modalToken++;
+    $("detailModal").hidden = true;
+    document.body.style.overflow = "";
+    if (lastFocused && typeof lastFocused.focus === "function") {
+      try { lastFocused.focus(); } catch (e) {}
+      lastFocused = null;
+    }
+  }
+  /* Tab / Shift+Tab 在弹窗内循环，避免焦点跑到被遮罩的页面上 */
+  function trapModalFocus(e) {
+    if (e.key !== "Tab" || $("detailModal").hidden) return;
+    var items = focusableInModal();
+    if (!items.length) return;
+    var first = items[0], last = items[items.length - 1];
+    if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+    else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    else if (items.indexOf(document.activeElement) === -1) { e.preventDefault(); first.focus(); }
+  }
 
   /* ---------- 格式与目录 ---------- */
   var formats = [];
@@ -713,7 +817,11 @@
         var list = c.formats && c.formats.length ? c.formats : (c.format ? [c.format] : []);
         if (list.indexOf(state.catalogFormat) === -1) return false;
       }
-      if (q && [c.no, c.artist, c.album, c.english, c.format].join(" ").toLowerCase().indexOf(q) === -1) return false;
+      if (q) {
+        var names = (c.artists && c.artists.length) ? c.artists.join(" ") : (c.artist || "");
+        var haystack = [c.no, c.artist, names, c.album, c.english, c.format].join(" ").toLowerCase();
+        if (haystack.indexOf(q) === -1) return false;
+      }
       return true;
     });
   }
@@ -799,11 +907,13 @@
       $("albums").scrollIntoView({ behavior: "smooth" }); toast("已找到厂牌：" + label.name); return;
     }
     var p = posts.filter(function (x) {
-      return (x.title || "").toLowerCase().indexOf(lower) >= 0 || (x.artist || "").toLowerCase().indexOf(lower) >= 0;
+      var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
+      return (x.title || "").toLowerCase().indexOf(lower) >= 0 || names.toLowerCase().indexOf(lower) >= 0;
     })[0];
     if (p) { openModal(p.id); return; }
     var c = catalog.filter(function (x) {
-      return (x.album || "").toLowerCase().indexOf(lower) >= 0 || (x.artist || "").toLowerCase().indexOf(lower) >= 0;
+      var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
+      return (x.album || "").toLowerCase().indexOf(lower) >= 0 || names.toLowerCase().indexOf(lower) >= 0;
     })[0];
     if (c) {
       $("catalogSearch").value = q; state.catalogQuery = lower; state.catalogPage = 1; renderCatalog();
@@ -865,9 +975,13 @@
     });
     Array.prototype.forEach.call(document.querySelectorAll("[data-close]"), function (el) { el.addEventListener("click", closeModal); });
     document.addEventListener("keydown", function (e) {
+      trapModalFocus(e);
       if (e.key === "Escape" && !$("detailModal").hidden) closeModal();
-      if (e.key === "/" && document.activeElement.tagName !== "INPUT") { e.preventDefault(); $("heroSearch").focus(); }
+      if (e.key === "/" && document.activeElement.tagName !== "INPUT" && $("detailModal").hidden) { e.preventDefault(); $("heroSearch").focus(); }
     });
+    /* 浏览器前进/后退、手动改地址栏 hash 时恢复筛选状态 */
+    window.addEventListener("popstate", applyHash);
+    window.addEventListener("hashchange", applyHash);
     $("heroSearchForm").addEventListener("submit", function (e) { e.preventDefault(); globalSearch($("heroSearch").value.trim()); });
     var wechatBtn = $("wechatToggle");
     var wechatPanel = $("wechatPanel");
@@ -913,18 +1027,27 @@
         var i = pair.indexOf("=");
         if (i > 0) params[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, " "));
       });
-      var changed = false;
-      if (params.artist && artists.some(function (a) { return a.name === params.artist; })) { state.artist = params.artist; changed = true; }
-      if (params.label && labels.some(function (l) { return l.name === params.label; })) { state.label = params.label; changed = true; }
-      if (params.genre && genres.some(function (g) { return g.name === params.genre; })) { state.genre = params.genre; changed = true; }
-      if (params.tags) {
-        state.tags = params.tags.split(",").map(function (t) { return t.trim(); })
-          .filter(function (t) { return tagCounts[t]; });
-        changed = changed || state.tags.length > 0;
-      }
+      var keys = ["artist", "label", "genre", "tags"];
+      var hasFilterKey = keys.some(function (k) { return Object.prototype.hasOwnProperty.call(params, k); });
+      /* 只有筛选 hash（含筛选参数）或空 hash（表示无筛选）才处理；
+         普通导航锚点（#top / #artists 等）不含筛选信息，忽略以免误清筛选 */
+      if (!hasFilterKey && h !== "") return;
+
+      var nextArtist = (params.artist && artists.some(function (a) { return a.name === params.artist; })) ? params.artist : "";
+      var nextLabel = (params.label && labels.some(function (l) { return l.name === params.label; })) ? params.label : "";
+      var nextGenre = (params.genre && genres.some(function (g) { return g.name === params.genre; })) ? params.genre : "";
+      var nextTags = params.tags
+        ? params.tags.split(",").map(function (t) { return t.trim(); }).filter(function (t) { return tagCounts[t]; })
+        : [];
+      var changed = nextArtist !== state.artist || nextLabel !== state.label || nextGenre !== state.genre ||
+        nextTags.join(",") !== state.tags.join(",");
       if (changed) {
+        state.artist = nextArtist; state.label = nextLabel; state.genre = nextGenre; state.tags = nextTags;
         resetLimit("album");
-        renderArtists(); applyAllFilters();
+        /* 从地址栏恢复筛选时抑制回写，避免覆盖历史记录 */
+        suppressHash = true;
+        applyAllFilters();
+        suppressHash = false;
       }
     } catch (e) {}
   }

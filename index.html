@@ -3,6 +3,20 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
+<script>
+/* 在样式加载前同步确定主题，避免浅色偏好用户刷新时闪一帧深色 */
+(function () {
+  var t = null;
+  try {
+    var fromUrl = new URLSearchParams(location.search).get("theme");
+    t = fromUrl || localStorage.getItem("ssost-theme");
+  } catch (e) {}
+  if (t !== "light" && t !== "dark") {
+    t = (window.matchMedia && matchMedia("(prefers-color-scheme: light)").matches) ? "light" : "dark";
+  }
+  document.documentElement.setAttribute("data-theme", t);
+})();
+</script>
 <title>搜搜原声 SSOST · 原声音乐资料库</title>
 <meta name="description" content="搜搜原声 SSOST 原声音乐资料库：影视、游戏、动漫、舞台与纪录片原声音乐，收录 1300+ 张专辑，按艺人、厂牌、类型与论坛标签浏览。">
 <meta property="og:title" content="搜搜原声 SSOST · 原声音乐资料库">

@@ -24,7 +24,8 @@ if /i "%~1"=="--login" (
 if "%LOGIN%"=="1" (
   echo [0/4] 清除旧凭据并重新登录 GitHub...
   cmdkey /delete:git:https://github.com >nul 2>&1
-  printf "protocol=https\nhost=github.com\n\n" | git credential reject >nul 2>&1
+  rem Windows cmd 无 printf，用 echo 组合产生同样的凭据输入
+  (echo protocol=https& echo host=github.com& echo.) | git credential reject >nul 2>&1
   git credential-manager github login
   if errorlevel 1 (
     echo 登录失败，请检查网络后重试

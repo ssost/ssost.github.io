@@ -2,8 +2,10 @@ name: 同步论坛数据
 
 on:
   schedule:
-    # 每 24 小时同步一次（UTC 时间 01:17）
+    # 每 24 小时增量同步一次（UTC 时间 01:17）
     - cron: '17 1 * * *'
+    # 每周日 01:47 全量重建一次，清除已删除/合并的主题（增量模式只增不删）
+    - cron: '47 1 * * 0'
   workflow_dispatch:
 
 permissions:
@@ -40,11 +42,19 @@ jobs:
 
       - name: 抓取论坛数据（增量：只抓最新发帖中的新贴）
         # 按 ?sort=newest 扫描，遇到已抓过的主题即停；旧贴复用 posts.json，不重复请求正文
-        run: python tools/fetch_posts.py --cover-limit 500
+        # 每周日 01:47 那次用 --full 全量重建（区分分钟，避免与每日 01:17 的增量重复）
+        # 论坛临时不可用时降级：保留仓库内已有数据，不阻断整条同步链路
+        continue-on-error: true
+        run: |
+          if [ "$(date -u +%u)" = "7" ] && [ "$(date -u +%H%M)" = "0147" ]; then
+            echo "周日全量重建：同步已删除/修改的主题"
+            python tools/fetch_posts.py --full --limit 0 --cover-limit 500
+          else
+            python tools/fetch_posts.py --cover-limit 500
+          fi
 
       - name: 同步网盘链接到新碟数据
         env:
-          TENCENT_DOCS_COOKIE: ${{ secrets.TENCENT_DOCS_COOKIE }}
           TDOC_OAUTH_ACCESS_TOKEN: ${{ secrets.TDOC_OAUTH_ACCESS_TOKEN }}
         continue-on-error: true
         run: |
@@ -55,7 +65,8 @@ jobs:
         run: |
           git config user.name "ssost-bot"
           git config user.email "ssost-bot@users.noreply.github.com"
-          git add data/posts.json data/site.js data/albums*.js data/details.js data/catalog.js data/catalog_meta.json data/tencent_ref.json data/catalog_urls.json data/catalog_titles.json tools/tdoc_mcp.py tools/fetch_tencent_ref.py tools/fetch_drive_links.py .github/workflows/sync.yml assets/covers assets/logo.png
+          # 只提交自动同步产生的数据文件；工作流与工具脚本由手动提交，缩小 bot 权限面
+          git add data/posts.json data/site.js data/albums*.js data/details.js data/catalog.js data/catalog_meta.json data/tencent_ref.json data/catalog_urls.json data/catalog_titles.json assets/covers assets/logo.png
           if git diff --cached --quiet; then
             echo "数据没有变化，跳过提交"
           else

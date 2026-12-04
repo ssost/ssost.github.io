@@ -61,8 +61,6 @@ HEADERS = {
     "User-Agent": UA,
 }
 
-CATALOG_DISCUSSION_ID = "357"  # 原声音乐专辑目录（持续更新中）
-
 # 论坛发帖标签：用户指定的分组与显示名，slug 与论坛一致
 TAG_GROUPS = {
     "地区": [
@@ -492,6 +490,9 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
 
     return {
         "id": disc.get("id", ""),
+        "firstPostId": str(
+            (disc.get("relationships", {}).get("firstPost", {}).get("data") or {}).get("id", "")
+        ),
         "no": post_number(title),
         "title": title,
         "fullTitle": fields["fullTitle"],
@@ -519,34 +520,6 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
         "createdAt": attrs.get("createdAt", ""),
         "lastPostedAt": attrs.get("lastPostedAt", ""),
     }
-
-
-def parse_catalog(text: str) -> list[dict]:
-    """解析总目录中的 '[00551]艺人《专辑》英文名[FLAC]' 行。"""
-    pattern = re.compile(r"^\[(\d{5})\]\s*(.+?)《(.+?)》(.*?)\[([^\[\]]{1,24})\]\s*$")
-    items: list[dict] = []
-    seen: set[str] = set()
-    for line in text.split("\n"):
-        m = pattern.match(line.strip())
-        if not m:
-            continue
-        no, artist, album, english, fmt = (x.strip() for x in m.groups())
-        if no in seen:
-            continue
-        seen.add(no)
-        items.append(
-            {
-                "no": no,
-                "artist": artist,
-                "artists": [artist] if artist else [],
-                "album": album,
-                "english": english.strip(" -·:："),
-                "format": fmt,
-                "year": parse_year("", f"[{no}]{album} {english}"),
-                "url": "",
-            }
-        )
-    return items
 
 
 def load_url_cache(path: Path) -> dict[str, str]:
@@ -743,9 +716,11 @@ def enrich_catalog_from_posts(
     cache = load_url_cache(cache_path)
     ref_albums = ((ref or {}).get("albums") or {})
 
-    # 已抓正文的主题直接进入缓存
+    # 已抓正文的主题直接进入缓存；键必须是 firstPostId（与下方查询一致），
+    # 旧数据没有该字段时回退用 id，兼容历史快照
     for p in posts:
-        cache["post:" + str(p.get("id", ""))] = {
+        key = p.get("firstPostId") or p.get("id", "")
+        cache["post:" + str(key)] = {
             "fullTitle": p.get("fullTitle", ""),
             "artist": p.get("artist", ""),
             "artists": p.get("artists", []),
@@ -828,81 +803,6 @@ def enrich_catalog_from_posts(
             item["genres"] = ref_entry["genre"]
     print(f"目录补全完成：艺人 {filled} 条", flush=True)
     return filled
-
-
-def search_numbered_post(no: str, known: dict[str, str] | None = None) -> tuple[str, str, str]:
-    """按 [编号] 搜索论坛主题，返回 (编号, 地址, 标题)。"""
-    known = known or {}
-    if no in known:
-        return no, known[no], ""
-    try:
-        data = get_json(f"{API}/discussions?filter%5Bq%5D={no}", retries=2)
-        for d in data.get("data", []):
-            title = d.get("attributes", {}).get("title", "")
-            if re.match(rf"^\[{re.escape(no)}\]", title):
-                return no, f"{BASE}/d/{d['id']}", title
-    except Exception:  # noqa: BLE001
-        pass
-    return no, "", ""
-
-
-def lookup_posts_by_numbers(numbers: list[str], cache_path: Path, known: dict[str, str] | None = None) -> tuple[dict[str, str], dict[str, str]]:
-    """并发搜索编号对应地址，结果写入缓存文件。返回 (地址映射, 标题映射)。"""
-    cache = load_url_cache(cache_path)
-    title_cache_path = cache_path.with_name("catalog_titles.json")
-    titles = load_url_cache(title_cache_path)
-    missing = [no for no in numbers if no not in cache or no not in titles]
-    if missing:
-        done = 0
-        with ThreadPoolExecutor(max_workers=6) as pool:
-            futures = [pool.submit(search_numbered_post, no, known) for no in missing]
-            for future in as_completed(futures):
-                no, url, title = future.result()
-                if url:
-                    cache[no] = url
-                if title:
-                    titles[no] = title
-                done += 1
-                # 每 20 条落盘，避免中途失败丢失进度
-                if done % 20 == 0:
-                    cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
-                    title_cache_path.write_text(json.dumps(titles, ensure_ascii=False, indent=2), encoding="utf-8")
-                    print(f"  已查 {done}/{len(missing)} 条…", flush=True)
-        cache_path.write_text(json.dumps(cache, ensure_ascii=False, indent=2), encoding="utf-8")
-        title_cache_path.write_text(json.dumps(titles, ensure_ascii=False, indent=2), encoding="utf-8")
-    return cache, titles
-
-
-def resolve_catalog_urls(items: list[dict], cache_path: Path, known: dict[str, str] | None = None) -> int:
-    """按目录编号在论坛搜索对应主题，写入真实专辑地址。known 为已抓主题标题编号映射。"""
-    known = known or {}
-    cache, titles = lookup_posts_by_numbers([x["no"] for x in items], cache_path, known)
-    for item in items:
-        if item["no"] in titles:
-            parse_catalog_title(item, titles[item["no"]])
-    fallback = f"{BASE}/d/{CATALOG_DISCUSSION_ID}"
-    for item in items:
-        item["url"] = cache.get(item["no"], known.get(item["no"], fallback))
-    hit = sum(1 for x in items if x["url"] != fallback)
-    print(f"目录真实地址命中 {hit}/{len(items)} 条")
-    return hit
-
-
-def build_catalog_extension(cache: dict[str, str], titles: dict[str, str], existing_nos: set[str], max_no: int = 1030) -> list[dict]:
-    """目录帖只到 01000，把论坛上更新的编号帖（01001+）补进目录。"""
-    extra: list[dict] = []
-    for i in range(1001, max_no + 1):
-        no = f"{i:05d}"
-        if no in existing_nos or not cache.get(no):
-            continue
-        item = {
-            "no": no, "artist": "", "artists": [], "album": "", "english": "",
-            "format": "", "year": "", "url": cache[no], "fromForum": True,
-        }
-        if no in titles:
-            parse_catalog_title(item, titles[no])
-        extra.append(item)
-    return extra
 
 
 def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit: int = 0) -> int:
@@ -1056,6 +956,15 @@ def main() -> None:
             old_posts = existing.get("posts") or []
             old_catalog = existing.get("catalog") or []
             existing_meta = existing.get("meta") or {}
+            # 旧快照的 posts 没有 firstPostId，用目录里的映射回填，
+            # 让缓存键从第一次运行起就统一用 firstPostId（避免重复抓正文）
+            fp_by_disc = {
+                str(i.get("discussionId")): str(i.get("firstPostId", ""))
+                for i in old_catalog if i.get("discussionId") and i.get("firstPostId")
+            }
+            for p in old_posts:
+                if not p.get("firstPostId"):
+                    p["firstPostId"] = fp_by_disc.get(str(p.get("id", "")), "")
         except Exception as exc:  # noqa: BLE001
             print(f"旧数据读取失败，改为全量抓取：{exc}")
 
@@ -1077,6 +986,7 @@ def main() -> None:
 
     print(f"扫描 {scanned} 个主题，本次需读取正文 {len(discussions)} 个（旧贴复用本地数据）…")
     fresh_posts: list[dict] = []
+    failed_ids: set[str] = set()  # 正文抓取失败的新贴：不入目录，下次增量还能重试
     with ThreadPoolExecutor(max_workers=8) as pool:
         futures = {
             pool.submit(fetch_post, d["relationships"]["firstPost"]["data"]["id"]): d
@@ -1088,7 +998,10 @@ def main() -> None:
             try:
                 fresh_posts.append(build_post(disc, future.result(), tag_names, ref))
             except Exception as exc:  # noqa: BLE001
+                failed_ids.add(str(disc.get("id", "")))
                 print(f"  跳过 {disc.get('id')}: {exc}")
+    if failed_ids:
+        print(f"  {len(failed_ids)} 个新贴正文抓取失败，暂不写入目录，下次同步重试")
     # 只保留带编号的专辑贴（排除目录帖、公告等）
     album_posts = [p for p in fresh_posts if p.get("no")]
     skipped = len(fresh_posts) - len(album_posts)
@@ -1109,7 +1022,9 @@ def main() -> None:
         print(f"已保存 {n} 张新封面到 assets/covers/")
 
     print("正在合并目录…")
-    fresh_catalog = build_catalog_from_discussions(discussions, tag_names)
+    # 正文失败的贴不入目录，避免其 id 进入 known_ids 后再也不会重试
+    catalogable = [d for d in discussions if str(d.get("id", "")) not in failed_ids]
+    fresh_catalog = build_catalog_from_discussions(catalogable, tag_names)
     by_key = {str(i.get("discussionId") or i.get("no") or ""): i for i in old_catalog}
     for i in fresh_catalog:
         by_key[str(i.get("discussionId") or i.get("no") or "")] = i

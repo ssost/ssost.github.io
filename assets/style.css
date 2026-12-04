@@ -31,7 +31,7 @@ html[data-theme="light"] {
   --line-strong: rgba(24, 30, 48, .2);
   --text: #171c2a;
   --text-2: #4d586e;
-  --muted: #7c879c;
+  --muted: #5c687e;   /* 提升对比度至 WCAG AA（浅底 ≥4.5:1） */
   --gold: #9c6b22;
   --gold-2: #b8863b;
   --gold-soft: rgba(156, 107, 34, .1);
@@ -185,6 +185,7 @@ html[data-theme="light"] .vinyl {
   border: 1px solid rgba(255, 255, 255, .16); background: var(--surface-2);
 }
 .floating-cover img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.floating-cover img[hidden] { display: none; }
 .cover-fallback {
   position: absolute; inset: 0; display: grid; place-items: center; text-align: center;
   font-family: Georgia, "Songti SC", serif; font-size: 24px; line-height: 1.3;
@@ -452,14 +453,6 @@ html[data-theme="light"] .vinyl {
 .pager button.active { background: var(--gold); border-color: var(--gold); color: #15171d; font-weight: 700; }
 .pager span { color: var(--muted); font-size: 11px; padding: 0 4px; }
 
-/* 发布指南 */
-  background: var(--surface); border: 1px solid var(--line); border-radius: 16px; padding: 26px 24px;
-  position: relative; overflow: hidden;
-}
-  content: ""; position: absolute; right: -30px; top: -30px; width: 110px; height: 110px;
-  border-radius: 50%; background: var(--gold-soft); filter: blur(20px);
-}
-
 /* 页脚 */
 .footer { border-top: 1px solid var(--line); padding: 34px 24px 40px; text-align: center; }
 .footer-inner { max-width: 860px; margin: 0 auto; }
@@ -699,7 +692,8 @@ body.is-loading .genre-grid { opacity: .3; }
   .catalog-table .c-album .album-sub { font-size: 10.5px; }
   .catalog-table .c-link { grid-column: 4; grid-row: 1; text-align: right; align-self: center; }
 
-  .topbar { padding: 0 18px; }
+  /* 保留 680px 断点的上下内边距（9px 顶 / 0 底），只调整左右，避免 logo 贴顶 */
+  .topbar { padding: 9px 16px 0; }
   .section { padding: 26px 16px; }
   .hero-inner, .hero-stats { padding-left: 18px; padding-right: 18px; }
   .hero-search { flex-wrap: wrap; border-radius: 16px; padding: 10px; }

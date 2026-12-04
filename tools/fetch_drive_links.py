@@ -13,23 +13,18 @@
 
 鉴权
 ----
-腾讯文档的 dop-api 需要登录态。未配置时脚本会保留仓库内快照并以 0 退出，
-不会让同步任务失败。配置方式（二选一）：
+本脚本只负责「把已有快照同步到站点数据」，不直接联网抓文档。
+真正抓取腾讯文档的是 tools/fetch_tencent_ref.py（MCP token 全自动）：
 
-  A. 环境变量 TENCENT_DOCS_COOKIE —— 推荐
-     在 GitHub 仓库 Settings → Secrets and variables → Actions 里新增
-     Repository secret `TENCENT_DOCS_COOKIE`，值为文档所有者的登录 Cookie
-     （浏览器 F12 → Network → 任意 docs.qq.com 请求 → Request Headers 里的 Cookie）。
-     CI 里自动生效。
+     python tools/fetch_tencent_ref.py        # 抓文档，写入 data/tencent_ref.json
+     python tools/fetch_drive_links.py --apply-only   # 同步到 posts.json + details.js
 
-  B. 本机定时任务：让 WorkBuddy 的腾讯文档 MCP 帮忙抓
-     python tools/fetch_tencent_ref.py        # 已装腾讯文档 MCP 插件时可用
-     该脚本会把 drive 字段一并写入 data/tencent_ref.json。
-     抓完再执行 python tools/fetch_drive_links.py --apply-only
-     把网盘信息同步到 posts.json（弹窗据此渲染），最后提交这两个文件。
+GitHub Actions 里由 Secret `TDOC_OAUTH_ACCESS_TOKEN` 提供 token；
+本机在 WorkBuddy 环境中运行时由宿主注入。未抓到数据时脚本保留仓库内快照，
+不会让同步任务失败。
 
-  无论哪种方式，抓取结果都按「编号 + 标题」双重校验：
-  编号对不上或标题不一致的条目会被跳过并打印出来，不会张冠李戴。
+抓取结果一律按「编号 + 标题」双重校验：
+编号对不上或标题不一致的条目会被跳过并打印出来，不会张冠李戴。
 
 用法
 ----
@@ -277,11 +272,17 @@ def apply_to_ref(albums: dict, rows: dict[str, dict[str, str]]) -> tuple[int, in
         if doc_title and not title_matches(entry.get("title", ""), doc_title):
             mismatch.append(f"{no}: 文档「{doc_title[:40]}」≠ 快照「{entry.get('title', '')[:40]}」")
             continue
+        old_drive = entry.get("drive") or {}
         drive = {"link": row.get("link", ""), "text": row.get("text", "")}
+        tip_link = row.get("tipLink") or old_drive.get("tipLink") or ""
         if not drive["link"] and drive["text"].startswith("SSOSTVIP"):
             drive = {"link": "", "vip": 1}
+            if tip_link:
+                drive["tipLink"] = tip_link   # 保留 VIP 提示的原始超链接
         elif not drive["link"] and drive["text"]:
             drive = {"link": "", "text": drive["text"]}
+            if tip_link:
+                drive["tipLink"] = tip_link
         if entry.get("drive") != drive:
             entry["drive"] = drive
             updated += 1
