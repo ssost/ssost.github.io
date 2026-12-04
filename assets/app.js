@@ -717,6 +717,15 @@
       return true;
     });
   }
+  /* 专辑名中 " - " 之后的外文部分，与英文名字段一样用次要字色显示 */
+  function albumTitleHtml(c) {
+    var parts = String(c.album || "").split(" - ");
+    var html = esc(parts[0]);
+    if (parts.length > 1) html += ' - <span class="album-sub">' + esc(parts.slice(1).join(" - ")) + "</span>";
+    if (c.english) html += ' <span class="album-sub">' + esc(c.english) + "</span>";
+    return html;
+  }
+
   function renderCatalog() {
     if (!catalogLoaded) {
       $("catalogBody").innerHTML = "";
@@ -732,7 +741,7 @@
       var names = (c.artists && c.artists.length) ? c.artists : (c.artist ? [c.artist] : []);
       return "<tr><td class=\"c-no\">" + esc(c.no) + "</td>" +
         '<td class="c-artist" title="' + esc(names.join(" / ")) + '">' + esc(names[0] || "") + "</td>" +
-        "<td class=\"c-album\">" + esc(c.album) + (c.english ? ' <span style="color:var(--muted);font-size:11px">' + esc(c.english) + "</span>" : "") + "</td>" +
+        "<td class=\"c-album\">" + albumTitleHtml(c) + "</td>" +
         "<td class=\"c-format\">" + esc(c.formatText || c.format) + "</td>" +
         '<td class="c-link"><a href="' + esc(c.url) + '" target="_blank" rel="noopener" title="在论坛中查看">↗</a></td></tr>';
     }).join("");

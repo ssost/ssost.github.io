@@ -2,8 +2,8 @@ name: 同步论坛数据
 
 on:
   schedule:
-    # 每 6 小时同步一次（UTC 时间 01:17 / 07:17 / 13:17 / 19:17）
-    - cron: '17 1,7,13,19 * * *'
+    # 每 24 小时同步一次（UTC 时间 01:17）
+    - cron: '17 1 * * *'
   workflow_dispatch:
 
 permissions:
