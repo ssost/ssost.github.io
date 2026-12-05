@@ -156,13 +156,10 @@ def write_site_files(
     # 1) 首屏核心：索引与统计，不含专辑列表
     meta = dict(meta)
     meta["albumChunks"] = max(1, (len(posts) + ALBUM_CHUNK - 1) // ALBUM_CHUNK)
-    # 过滤「名字→自己」的无意义别名：绝大多数别名是自映射，纯属冗余，
-    # 去掉可显著缩小 site.js（前端查别名时 k→k 本就是原样，不影响结果）。
-    aliases = {k: v for k, v in (payload.get("artistAliases") or {}).items() if k != v}
     core = {
         "meta": meta,
         "artists": artist_index if artist_index is not None else payload.get("artists", []),
-        "artistAliases": aliases,
+        "artistAliases": payload.get("artistAliases", {}),
     }
     counts = build_counts(posts)
     core.update(counts)
