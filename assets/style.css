@@ -565,6 +565,16 @@ body.is-loading .genre-grid { opacity: .3; }
   font-size: 12px; line-height: 1.95; color: var(--text-2); margin: 0 0 20px;
   max-height: 170px; overflow: auto; padding-right: 6px;
 }
+.modal-loading { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); }
+.modal-spinner {
+  display: inline-block; width: 13px; height: 13px; flex: 0 0 13px;
+  border: 2px solid var(--line); border-top-color: var(--gold); border-radius: 50%;
+  animation: modal-spin .8s linear infinite;
+}
+@keyframes modal-spin { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .modal-spinner { animation-duration: 2s; }
+}
 .modal-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
 .modal-link {
   display: inline-flex; align-items: center; gap: 8px; padding: 11px 20px; border-radius: 999px;

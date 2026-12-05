@@ -23,6 +23,7 @@
   var ARTIST_ALIASES = DATA.artistAliases || {};
   var DETAILS = window.SSOST_DETAILS || null;
   var detailsRequested = false;
+  var detailsFailed = false;
   var detailsCallbacks = [];
   var modalToken = 0;
 
@@ -41,9 +42,21 @@
     };
     s.onerror = function () {
       DETAILS = {};
+      detailsFailed = true;
       flushDetailsCallbacks();
     };
     document.head.appendChild(s);
+  }
+
+  /* 空闲时真正加载详情数据：用户点开专辑时通常 DETAILS 已就绪，
+     直接渲染无需等待。loadDetails 自带去重，不会重复下载。 */
+  function prefetchDetails() {
+    var start = function () { loadDetails(function () {}); };
+    if (typeof window.requestIdleCallback === "function") {
+      window.requestIdleCallback(start, { timeout: 3000 });
+    } else {
+      setTimeout(start, 1200);
+    }
   }
 
   function flushDetailsCallbacks() {
@@ -620,7 +633,9 @@
     /* 每次打开递增令牌：详情异步到达时只渲染最后一次点击的专辑 */
     var token = ++modalToken;
     lastFocused = document.activeElement;
-    $("modalTitle").textContent = p.title || "";
+    /* 先用专辑基础数据渲染骨架（封面 / 艺人 / 厂牌 / 格式 / 类型等），
+       避免详情未到时弹窗一片空白；详情字段随后异步补齐。 */
+    renderModalSkeleton(p);
     $("detailModal").hidden = false;
     document.body.style.overflow = "hidden";
     /* 焦点移入弹窗，Tab 在弹窗内循环（焦点陷阱），关闭后归还焦点 */
@@ -635,6 +650,37 @@
       return;
     }
     renderModal(p);
+  }
+
+  /* 详情未到时的即时骨架：所有字段取自 posts 基础数据，网盘按钮先隐藏，
+     简介位置显示加载提示，详情到达后由 renderModal 覆盖。 */
+  function renderModalSkeleton(p) {
+    $("modalTitle").textContent = p.title || "";
+    $("modalKicker").textContent = (p.tags || []).map(tlabel).join(" · ") || "ALBUM";
+    $("modalCover").innerHTML = coverHtml(p);
+    bindCovers($("modalCover"));
+    var genreChips = (p.genres && p.genres.length)
+      ? p.genres.map(function (g) { return '<span class="genre-chip">' + esc(g) + "</span>"; }).join("")
+      : "";
+    var rows = [
+      ["艺人 Artist", p.artists && p.artists.length ? p.artists.join(" / ") : p.artist],
+      ["品牌 Label", p.label],
+      ["类型 Genre", genreChips ? " " : (p.genres || []).join("; ")],
+      ["发布 Release", p.release],
+      ["格式 Format", p.format]
+    ];
+    $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
+      var wide = (r[0].indexOf("类型") === 0 || String(r[1]).length > 38) ? " wide" : "";
+      var value = r[0] === "类型 Genre" && genreChips ? genreChips : esc(r[1]);
+      return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
+    }).join("");
+    $("modalSummary").innerHTML = '<span class="modal-loading"><span class="modal-spinner" aria-hidden="true"></span>详细信息加载中，请稍候…</span>';
+    $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
+    $("modalDrive").hidden = true;
+    $("modalDrive").removeAttribute("href");
+    $("modalDriveText").hidden = true;
+    $("modalDriveText").textContent = "";
+    $("modalDriveText").removeAttribute("href");
   }
 
   function renderModal(p) {
@@ -665,7 +711,8 @@
       var value = r[0] === "类型 Genre" && genreChips ? genreChips : esc(r[1]);
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
     }).join("");
-    $("modalSummary").textContent = det.summary || "该专辑暂无简介，点击下方可前往论坛阅读完整内容。";
+    $("modalSummary").textContent = det.summary
+      || (detailsFailed ? "详细信息暂时加载失败，请检查网络后重试，或点击下方按钮前往论坛阅读原帖。" : "该专辑暂无简介，点击下方可前往论坛阅读完整内容。");
     $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
 
     // 城通网盘：有真实地址给链接，VIP 条目按文档文字提示展示
@@ -1099,6 +1146,8 @@
     initStats(); renderLetters(); renderArtists(); renderLabels(); renderFilters();
     renderGenres(); renderAlbums(); updateAlbumsHint();
     renderCatalog(); initEvents(); applyHash();
+    /* 空闲预取详情：用户点开专辑时通常已就绪，消除等待空白 */
+    prefetchDetails();
   }
 
   boot();
