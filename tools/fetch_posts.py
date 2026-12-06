@@ -137,6 +137,38 @@ def parse_summary(text: str) -> str:
     return " ".join(lines)[:320]
 
 
+def parse_tracks(text: str) -> str:
+    """提取「专辑曲目：」段落，保留原始分行，剔除广告/脚本尾巴。"""
+    # 兼容两种写法：新碟「专辑曲目：」与目录「曲目Track list：/曲目Tracklist：」
+    m = re.search(r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
+    if not m:
+        return ""
+    lines = []
+    for line in m.group(1).split("\n"):
+        s = line.strip()
+        if not s:
+            continue
+        if re.match(r"^\d{1,3}\s*(?:[.、\-－]\s*)?\S", s):
+            lines.append(s)
+        elif lines and not re.search(r"(登录|登录后|版权|免责|http|www\.)", s):
+            if len(s) < 120 and not s.startswith("[") and not s.startswith("{") and "function" not in s:
+                lines[-1] += " " + s
+    out = []
+    for s in lines:
+        if not out or s != out[-1]:
+            out.append(s)
+    # 瘦身：去时长括号、压空格、限制行数，控制 details.js 体积
+    slim = []
+    for line in out[:60]:
+        line = re.sub(r"[\(\[（]\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\)\]）]", "", line)
+        line = re.sub(r"\s{2,}", " ", line).strip()
+        if line:
+            slim.append(line)
+    if len(out) > 60:
+        slim.append(f"… 另有 {len(out) - 60} 首，详见原帖")
+    return "\n".join(slim)
+
+
 def parse_singers(text: str) -> list[str]:
     """从曲目列表里提取演唱者，如 '1.张杰 - 如歌'。"""
     found: list[str] = []
@@ -516,6 +548,7 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
         "cover": "",
         "coverSource": extract_cover(post["contentHtml"]),
         "summary": parse_summary(text),
+        "tracks": parse_tracks(text),
         "tags": tags,
         "createdAt": attrs.get("createdAt", ""),
         "lastPostedAt": attrs.get("lastPostedAt", ""),

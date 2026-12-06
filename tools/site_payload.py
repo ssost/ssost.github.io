@@ -35,7 +35,7 @@ LIST_FIELDS = (
 
 # 弹窗详情专属字段：按需加载
 DETAIL_FIELDS = (
-    "fullTitle", "summary", "drive", "singers", "composer",
+    "fullTitle", "tracks", "drive", "singers", "composer",
     "albumId", "genre", "style", "publisher", "language", "category",
 )
 
@@ -118,8 +118,13 @@ def trim_detail(p: dict) -> dict:
     for key in DETAIL_FIELDS:
         if key == "drive":
             out[key] = trim_drive(p.get("drive") or {})
-        elif key == "summary":
-            out[key] = (p.get("summary") or "")[:220]
+        elif key == "tracks":
+            # 曲目列表：保留完整分行（弹窗内滚动查看），限制单条与总长防止异常膨胀
+            tracks = p.get("tracks") or ""
+            if isinstance(tracks, str):
+                out[key] = tracks[:3000]
+            else:
+                out[key] = ""
         else:
             out[key] = p.get(key, "") if key != "singers" else (p.get("singers") or [])
     return out

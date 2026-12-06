@@ -652,6 +652,49 @@
     renderModal(p);
   }
 
+  /* 弹窗内可点击筛选值：点击后关闭弹窗、应用筛选并滚动到新碟区。
+     type 支持 artist / label / genre，与页面筛选状态对应。 */
+  function filterLinkHtml(type, value) {
+    var name = String(value == null ? "" : value).trim();
+    if (!name) return "";
+    return '<button type="button" class="meta-filter" data-filter-type="' + type +
+      '" data-filter-value="' + esc(name) + '" title="点击按此筛选">' + esc(name) + "</button>";
+  }
+  /* 多个值用分隔符拆成独立链接（艺人 / 类型可能多值），Label 单值。 */
+  function filterLinksHtml(type, value, seps) {
+    if (value == null || value === "") return "";
+    if (Array.isArray(value)) {
+      return value.map(function (v) { return filterLinkHtml(type, v); }).filter(Boolean).join('<span class="meta-sep"> / </span>');
+    }
+    var parts = String(value).split(seps || /[;；]/);
+    return parts.map(function (v) { return filterLinkHtml(type, v); }).filter(Boolean).join('<span class="meta-sep"> / </span>');
+  }
+  /* 给弹窗内所有筛选链接绑定事件（每次渲染后调用）。 */
+  function bindModalFilters() {
+    Array.prototype.forEach.call(
+      $("modalMeta").querySelectorAll(".meta-filter"),
+      function (btn) {
+        btn.addEventListener("click", function () {
+          var type = btn.getAttribute("data-filter-type");
+          var value = btn.getAttribute("data-filter-value");
+          if (!value) return;
+          if (type === "artist") {
+            state.artist = value;
+          } else if (type === "label") {
+            state.label = value;
+          } else if (type === "genre") {
+            state.genre = value;
+          }
+          resetLimit("album");
+          applyAllFilters();
+          closeModal();
+          $("albums").scrollIntoView({ behavior: "smooth" });
+          toast("已筛选" + (type === "artist" ? "艺人" : type === "label" ? "厂牌" : "类型") + "：" + value);
+        });
+      }
+    );
+  }
+
   /* 详情未到时的即时骨架：所有字段取自 posts 基础数据，网盘按钮先隐藏，
      简介位置显示加载提示，详情到达后由 renderModal 覆盖。 */
   function renderModalSkeleton(p) {
@@ -659,22 +702,21 @@
     $("modalKicker").textContent = (p.tags || []).map(tlabel).join(" · ") || "ALBUM";
     $("modalCover").innerHTML = coverHtml(p);
     bindCovers($("modalCover"));
-    var genreChips = (p.genres && p.genres.length)
-      ? p.genres.map(function (g) { return '<span class="genre-chip">' + esc(g) + "</span>"; }).join("")
-      : "";
+    var artistVal = p.artists && p.artists.length ? p.artists : (p.artist ? [p.artist] : []);
     var rows = [
-      ["艺人 Artist", p.artists && p.artists.length ? p.artists.join(" / ") : p.artist],
-      ["品牌 Label", p.label],
-      ["类型 Genre", genreChips ? " " : (p.genres || []).join("; ")],
+      ["艺人 Artist", filterLinksHtml("artist", artistVal)],
+      ["品牌 Label", filterLinkHtml("label", p.label)],
+      ["类型 Genre", filterLinksHtml("genre", p.genres || [], /[;；,，/]/)],
       ["发布 Release", p.release],
       ["格式 Format", p.format]
     ];
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       var wide = (r[0].indexOf("类型") === 0 || String(r[1]).length > 38) ? " wide" : "";
-      var value = r[0] === "类型 Genre" && genreChips ? genreChips : esc(r[1]);
+      var value = r[1];
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
     }).join("");
-    $("modalSummary").innerHTML = '<span class="modal-loading"><span class="modal-spinner" aria-hidden="true"></span>详细信息加载中，请稍候…</span>';
+    bindModalFilters();
+    $("modalSummary").innerHTML = '<span class="modal-loading"><span class="modal-spinner" aria-hidden="true"></span>曲目信息加载中，请稍候…</span>';
     $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
     $("modalDrive").hidden = true;
     $("modalDrive").removeAttribute("href");
@@ -689,15 +731,14 @@
     $("modalKicker").textContent = (p.tags || []).map(tlabel).join(" · ") || "ALBUM";
     $("modalCover").innerHTML = coverHtml(p);
     bindCovers($("modalCover"));
-    var genreChips = (p.genres && p.genres.length)
-      ? p.genres.map(function (g) { return '<span class="genre-chip">' + esc(g) + "</span>"; }).join("")
-      : "";
+    var artistVal = p.artists && p.artists.length ? p.artists : (p.artist ? [p.artist] : []);
+    var genreVal = det.genre || (p.genres || []);
     var rows = [
-      ["艺人 Artist", p.artists && p.artists.length ? p.artists.join(" / ") : p.artist],
+      ["艺人 Artist", filterLinksHtml("artist", artistVal)],
       ["作曲 Composer", det.composer],
-      ["品牌 Label", p.label],
+      ["品牌 Label", filterLinkHtml("label", p.label)],
       ["编号 ID", det.albumId],
-      ["类型 Genre", det.genre || (p.genres || []).join("; ")],
+      ["类型 Genre", filterLinksHtml("genre", genreVal, /[;；,，/]/)],
       ["专辑风格 Style", det.style],
       ["出版 Publisher", det.publisher],
       ["发布 Release", p.release],
@@ -705,14 +746,23 @@
       ["语种 Language", det.language],
       ["类别 Category", det.category]
     ];
-    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", det.singers.join("、")]);
+    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", filterLinksHtml("artist", det.singers, /[、,，]/)]);
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
-      var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || String(r[1]).length > 38) ? " wide" : "";
-      var value = r[0] === "类型 Genre" && genreChips ? genreChips : esc(r[1]);
-      return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + value + "</dd></div>";
+      var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || r[0].indexOf("艺人") === 0 || String(r[1]).length > 38) ? " wide" : "";
+      return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>";
     }).join("");
-    $("modalSummary").textContent = det.summary
-      || (detailsFailed ? "详细信息暂时加载失败，请检查网络后重试，或点击下方按钮前往论坛阅读原帖。" : "该专辑暂无简介，点击下方可前往论坛阅读完整内容。");
+    bindModalFilters();
+    /* 曲目替代简介：按行渲染，保留编号与分隔 */
+    var tracks = det.tracks || "";
+    if (tracks) {
+      $("modalSummary").innerHTML = tracks.split("\n").map(function (line) {
+        return '<div class="track-line">' + esc(line) + "</div>";
+      }).join("");
+    } else {
+      $("modalSummary").textContent = detailsFailed
+        ? "曲目信息暂时加载失败，请检查网络后重试，或点击下方按钮前往论坛阅读原帖。"
+        : "该专辑暂无曲目信息，点击下方可前往论坛阅读完整内容。";
+    }
     $("modalLink").href = p.url || ("https://ssost.freeflarum.com/d/" + p.id);
 
     // 城通网盘：有真实地址给链接，VIP 条目按文档文字提示展示
