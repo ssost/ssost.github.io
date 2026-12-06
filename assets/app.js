@@ -746,7 +746,7 @@
       ["语种 Language", det.language],
       ["类别 Category", det.category]
     ];
-    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", filterLinksHtml("artist", det.singers, /[、,，]/)]);
+    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", det.singers.map(esc).join('<span class="meta-sep"> / </span>')]);
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || r[0].indexOf("艺人") === 0 || String(r[1]).length > 38) ? " wide" : "";
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>";
