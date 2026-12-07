@@ -94,8 +94,54 @@
   };
   function tlabel(tag) { return TAG_LABEL[tag] || tag; }
 
+  /* 类型英文译名：仅纯中文类型需要补齐，确保与已有中英混排写法统一 */
+  var GENRE_EN = {
+    "剧情": "Drama", "爱情": "Romance", "喜剧": "Comedy", "奇幻": "Fantasy",
+    "古装": "Costume", "历史": "History", "悬疑": "Suspense", "犯罪": "Crime",
+    "游戏": "Game", "横版过关": "Platformer", "惊悚": "Thriller", "运动": "Sports",
+    "动作": "Action", "动画": "Animation", "家庭": "Family", "儿童": "Children",
+    "科幻": "Sci-Fi", "冒险": "Adventure", "武侠": "Wuxia", "传记": "Biography",
+    "战争": "War", "精选集": "Compilation", "模拟": "Simulation", "车辆战斗": "Vehicle Combat",
+    "恐怖": "Horror", "纪录片": "Documentary", "音乐": "Music", "独立": "Indie",
+    "策略": "Strategy", "大型多人在线": "MMORPG", "即时战略": "RTS", "影视": "Film TV",
+    "动漫": "Anime", "情色": "Erotic", "同性": "LGBTQ", "第一人称射击": "FPS",
+    "灾难": "Disaster", "乱斗": "Brawl", "清版": "Beat Em Up", "角色扮演": "RPG",
+    "文字冒险": "Text Adventure", "益智": "Puzzle", "射击": "Shooter", "音乐剧": "Musical",
+    "歌舞": "Song Dance", "格斗": "Fighting", "摇滚": "Rock", "蓝调": "Blues",
+    "爵士": "Jazz", "配乐": "Score", "西部": "Western", "教育": "Education",
+    "剧情片": "Drama Film", "精选": "Compilation", "说唱": "Rap", "合集": "Collection",
+    "短片": "Short Film", "伦理": "Ethics", "话剧": "Stage Play", "精选辑": "Compilation",
+    "音乐广播剧": "Audio Drama", "动作冒险": "Action Adventure", "竞速": "Racing",
+    "舞台": "Stage", "实景演出": "Live Show", "史诗": "Epic", "舞台与银幕": "Stage Screen",
+    "电子角色扮演游戏": "Electronic RPG", "冒险游戏": "Adventure Game", "动作游戏": "Action Game",
+    "独立游戏": "Indie Game", "古装、爱情、战争": "Costume Romance War",
+    "古装、浪漫、爱情": "Costume Romance Love"
+  };
+  var genreNormCache = {};
+  /* 统一为「中文English」无空格形式：已有的中英写法去空格，纯中文查表补英文 */
+  function normalizeGenre(name) {
+    name = String(name || "").trim();
+    if (!name) return name;
+    if (genreNormCache[name]) return genreNormCache[name];
+    var out = name;
+    var m = name.match(/^([\u4e00-\u9fff]+)(.*)$/);
+    if (m) {
+      var cn = m[1], en = (m[2] || "").trim();
+      if (en && /^[A-Za-z0-9.\- &']+$/.test(en)) out = cn + en;
+      else if (!en || /^[、，,\s]+$/.test(en)) out = GENRE_EN[cn] ? cn + GENRE_EN[cn] : cn;
+      else out = GENRE_EN[name] ? name + GENRE_EN[name] : name;
+    }
+    genreNormCache[name] = out;
+    return out;
+  }
+  /* 首字方块取英文首字母，无英文时回退中文首字 */
+  function genreInitial(name) {
+    var m = String(name).match(/[A-Za-z]/);
+    return m ? m[0].toUpperCase() : String(name).charAt(0).toUpperCase();
+  }
+
   var state = {
-    artist: "", label: "", tags: [], letter: "", genre: "",
+    artist: "", label: "", tags: [], letter: "", genre: "", albumQuery: "",
     artistLimit: 24, labelLimit: 24, albumLimit: 24, genreLimit: 24,
     catalogQuery: "", catalogFormat: "", catalogPage: 1,
     expanded: { artist: false, album: false, label: false, genre: false }
@@ -151,7 +197,7 @@
   }
 
   /* ---------- 索引构建 ---------- */
-  var artists = [], labels = [], genres = [], tagCounts = {};
+  var artists = [], labels = [], genres = [], tagCounts = {}, genreAlias = {};
 
   function buildArtists() {
     // 构建期已算好艺人索引（更小、更快），没有时才回退到运行时统计
@@ -222,8 +268,17 @@
         (p.genres || []).forEach(function (g) { map[g] = (map[g] || 0) + 1; });
       });
     }
-    genres = Object.keys(map).map(function (k) { return { name: k, count: map[k] }; })
-      .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "zh"); });
+    /* 归一化并合并同义类型：动作 / 动作 Action / 动作Action 归为一个 */
+    var merged = {}, alias = {};
+    Object.keys(map).forEach(function (k) {
+      var norm = normalizeGenre(k);
+      alias[k] = norm;
+      merged[norm] = (merged[norm] || 0) + map[k];
+    });
+    genreAlias = alias;
+    genres = Object.keys(merged).map(function (k) {
+      return { name: k, count: merged[k], initial: genreInitial(k) };
+    }).sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "zh"); });
   }
 
   function groupKey(name) {
@@ -296,9 +351,9 @@
   }
   /* 清除全部筛选条件（新碟 / 艺人字母 / 厂牌 / 类型 / 目录格式 / 搜索框） */
   function clearAllFilters() {
-    state.artist = ""; state.label = ""; state.tags = []; state.genre = "";
+    state.artist = ""; state.label = ""; state.tags = []; state.genre = ""; state.albumQuery = "";
     state.letter = ""; state.catalogFormat = ""; state.catalogQuery = ""; state.catalogPage = 1;
-    ["artistSearch", "labelSearch", "genreSearch", "catalogSearch"].forEach(function (id) {
+    ["heroSearch", "artistSearch", "labelSearch", "genreSearch", "catalogSearch"].forEach(function (id) {
       var el = $(id);
       if (el) el.value = "";
     });
@@ -314,7 +369,7 @@
   function syncClearFab() {
     var fab = $("clearFilterFab");
     if (!fab) return;
-    var active = !!(state.artist || state.label || state.tags.length || state.genre ||
+    var active = !!(state.artist || state.label || state.tags.length || state.genre || state.albumQuery ||
       state.letter || state.catalogFormat || state.catalogQuery);
     fab.hidden = !active;
   }
@@ -327,6 +382,7 @@
     if (state.label) parts.push("label=" + encodeURIComponent(state.label));
     if (state.tags.length) parts.push("tags=" + encodeURIComponent(state.tags.join(",")));
     if (state.genre) parts.push("genre=" + encodeURIComponent(state.genre));
+    if (state.albumQuery) parts.push("q=" + encodeURIComponent(state.albumQuery));
     /* 无筛选时用不带 hash 的地址（logo 的 #top 是导航锚点，不能代表清空筛选） */
     var targetHash = parts.length ? "#" + parts.join("&") : "";
     try {
@@ -346,7 +402,7 @@
     writeHash();
     /* 有筛选条件但分片未齐时：先把剩余分片一次性补齐，最后统一渲染一次，
        避免每加载一片就触发一次全量 DOM 重建 */
-    var filtering = state.artist || state.label || state.tags.length || state.genre;
+    var filtering = state.artist || state.label || state.tags.length || state.genre || state.albumQuery;
     if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
       loadAllAlbumChunks(renderFilterViews);
       return;
@@ -380,6 +436,7 @@
   }
   function selectArtist(name) {
     state.artist = state.artist === name ? "" : name;
+    state.albumQuery = "";
     resetLimit("album");
     applyAllFilters();
     if (state.artist) { toast("已筛选艺人：" + state.artist); $("albums").scrollIntoView({ behavior: "smooth" }); }
@@ -387,6 +444,7 @@
   function toggleTag(tag, silent) {
     var i = state.tags.indexOf(tag);
     if (i >= 0) state.tags.splice(i, 1); else state.tags.push(tag);
+    state.albumQuery = "";
     resetLimit("album");
     applyAllFilters();
     if (!silent) toast(i >= 0 ? "已取消标签：" + tlabel(tag) : "已按论坛标签筛选：" + tlabel(tag));
@@ -415,6 +473,7 @@
       card.addEventListener("click", function () {
         var name = card.getAttribute("data-name");
         state.label = state.label === name ? "" : name;
+        state.albumQuery = "";
         resetLimit("album");
         applyAllFilters();
         if (state.label) { toast("已筛选厂牌：" + state.label); $("albums").scrollIntoView({ behavior: "smooth" }); }
@@ -450,19 +509,27 @@
   /* ---------- 类型 Genre（正文类型Genre 字段） ---------- */
   function renderGenres() {
     var q = ($("genreSearch").value || "").trim().toLowerCase();
-    var list = genres.filter(function (g) { return !q || g.name.toLowerCase().indexOf(q) >= 0; });
+    var isLetter = /^[a-z]$/.test(q) ? q : "";  /* 单个字母 = 首字母检索 */
+    var list = genres.filter(function (g) {
+      if (!q) return true;
+      if (isLetter) return g.initial.toLowerCase() === isLetter;      /* 英文首字母 */
+      if (g.name.toLowerCase().indexOf(q) >= 0) return true;          /* 名称包含（中文/完整英文） */
+      if (g.name.charAt(0) === q) return true;                         /* 中文首字 */
+      return false;
+    });
     var shown = list.slice(0, state.genreLimit);
-    var max = list.length ? list[0].count : 1;
     var html = shown.map(function (g) {
-      return '<button type="button" class="format-card' + (state.genre === g.name ? " active" : "") + '" data-genre="' + esc(g.name) + '" title="点击筛选，再次点击取消">' +
-        '<strong>' + esc(g.name) + '</strong><span>' + g.count + " 张专辑</span>" +
-        '<div class="format-bar"><i style="width:' + Math.round(g.count / max * 100) + '%"></i></div></button>';
+      return '<button type="button" class="chip-card' + (state.genre === g.name ? " active" : "") + '" data-genre="' + esc(g.name) + '" title="点击筛选，再次点击取消">' +
+        '<span class="chip-ico">' + esc(g.initial) + '</span>' +
+        '<span class="chip-txt"><span class="chip-name" title="' + esc(g.name) + '">' + esc(g.name) + '</span>' +
+        '<span class="chip-num">' + g.count + " 张专辑</span></span></button>";
     }).join("");
     $("genreGrid").innerHTML = list.length ? html : '<div class="artist-empty">没有匹配的类型</div>';
-    Array.prototype.forEach.call($("genreGrid").querySelectorAll(".format-card"), function (card) {
+    Array.prototype.forEach.call($("genreGrid").querySelectorAll(".chip-card"), function (card) {
       card.addEventListener("click", function () {
         var g = card.getAttribute("data-genre");
         state.genre = state.genre === g ? "" : g;
+        state.albumQuery = "";
         resetLimit("album");
         applyAllFilters();
         if (state.genre) { toast("已筛选类型：" + state.genre); $("albums").scrollIntoView({ behavior: "smooth" }); }
@@ -480,9 +547,18 @@
         if (list.indexOf(state.artist) === -1) return false;
       }
       if (state.label && String(p.label || "").trim() !== state.label) return false;
-      if (state.genre && (p.genres || []).indexOf(state.genre) === -1) return false;
+      if (state.genre) {
+        var gs = p.genres || [];
+        if (gs.indexOf(state.genre) === -1 && !gs.some(function (g) { return normalizeGenre(g) === state.genre; })) return false;
+      }
       for (var i = 0; i < state.tags.length; i++) {
         if ((p.tags || []).indexOf(state.tags[i]) === -1) return false;
+      }
+      if (state.albumQuery) {
+        var q = state.albumQuery.toLowerCase();
+        var names = (p.artists && p.artists.length) ? p.artists.join(" ") : (p.artist || "");
+        if ((p.title || "").toLowerCase().indexOf(q) === -1 &&
+            String(names).toLowerCase().indexOf(q) === -1) return false;
       }
       return true;
     });
@@ -571,6 +647,8 @@
   }
   function renderAlbums() {
     var list = filteredPosts();
+    /* 顶部搜索命中多张时，直接在新碟栏里全部列出，不用再点「加载更多」 */
+    if (state.albumQuery && list.length > state.albumLimit) state.albumLimit = list.length;
     var shown = list.slice(0, state.albumLimit);
     if (!shown.length) {
       var pending = albumChunk < albumChunksTotal;
@@ -601,6 +679,7 @@
     if (state.artist) bits.push("艺人 " + esc(state.artist));
     if (state.label) bits.push("厂牌 " + esc(state.label));
     if (state.genre) bits.push("类型 " + esc(state.genre));
+    if (state.albumQuery) bits.push("搜索「" + esc(state.albumQuery) + "」");
     state.tags.forEach(function (t) { bits.push("标签 " + esc(tlabel(t))); });
     /* 无筛选时不显示提示文字；有筛选时列出当前条件并提供清除入口 */
     var hint = $("albumsHint");
@@ -683,8 +762,9 @@
           } else if (type === "label") {
             state.label = value;
           } else if (type === "genre") {
-            state.genre = value;
+            state.genre = normalizeGenre(value);
           }
+          state.albumQuery = "";
           resetLimit("album");
           applyAllFilters();
           closeModal();
@@ -993,30 +1073,54 @@
     if (tag) { toggleTag(tag, true); $("albums").scrollIntoView({ behavior: "smooth" }); toast("已按论坛标签筛选：" + tlabel(tag)); return; }
     var genre = genres.filter(function (g) { return g.name.toLowerCase().indexOf(lower) >= 0; })[0];
     if (genre) {
-      state.genre = genre.name; resetLimit("album"); applyAllFilters();
+      state.genre = genre.name; state.albumQuery = ""; resetLimit("album"); applyAllFilters();
       $("albums").scrollIntoView({ behavior: "smooth" }); toast("已按类型筛选：" + genre.name); return;
     }
     var artist = artists.filter(function (a) { return a.name.toLowerCase().indexOf(lower) >= 0; })[0];
-    if (artist) { if (state.artist !== artist.name) selectArtist(artist.name); else $("albums").scrollIntoView({ behavior: "smooth" }); toast("已找到艺人：" + artist.name); return; }
+    if (artist) { state.albumQuery = ""; if (state.artist !== artist.name) selectArtist(artist.name); else { applyAllFilters(); $("albums").scrollIntoView({ behavior: "smooth" }); } toast("已找到艺人：" + artist.name); return; }
     var label = labels.filter(function (l) { return l.name.toLowerCase().indexOf(lower) >= 0; })[0];
     if (label) {
-      state.label = label.name; applyAllFilters();
+      state.label = label.name; state.albumQuery = ""; applyAllFilters();
       $("albums").scrollIntoView({ behavior: "smooth" }); toast("已找到厂牌：" + label.name); return;
     }
-    var p = posts.filter(function (x) {
-      var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
-      return (x.title || "").toLowerCase().indexOf(lower) >= 0 || names.toLowerCase().indexOf(lower) >= 0;
-    })[0];
-    if (p) { openModal(p.id); return; }
-    var c = catalog.filter(function (x) {
-      var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
-      return (x.album || "").toLowerCase().indexOf(lower) >= 0 || names.toLowerCase().indexOf(lower) >= 0;
-    })[0];
-    if (c) {
-      $("catalogSearch").value = q; state.catalogQuery = lower; state.catalogPage = 1; renderCatalog();
-      $("catalog").scrollIntoView({ behavior: "smooth" }); toast("已在完整目录中找到相关条目"); return;
+    function matchPosts() {
+      return posts.filter(function (x) {
+        var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
+        return (x.title || "").toLowerCase().indexOf(lower) >= 0 ||
+          String(names).toLowerCase().indexOf(lower) >= 0;
+      });
     }
-    toast("没有找到与「" + q + "」匹配的内容");
+    function afterAlbumChunks() {
+      var hits = matchPosts();
+      if (hits.length === 1) { openModal(hits[0].id); return; }
+      if (hits.length > 1) {
+        /* 多张命中：清掉其他筛选，把关键词作为新碟栏筛选条件，全部列出 */
+        state.artist = ""; state.label = ""; state.tags = []; state.genre = "";
+        state.letter = ""; state.catalogFormat = ""; state.catalogQuery = ""; state.catalogPage = 1;
+        var catInput = $("catalogSearch"); if (catInput) catInput.value = "";
+        state.albumQuery = q;
+        resetLimit("album");
+        state.expanded.album = true;
+        applyAllFilters();
+        $("albums").scrollIntoView({ behavior: "smooth" });
+        toast("已在新碟栏显示 " + hits.length + " 张与「" + q + "」相关的专辑");
+        return;
+      }
+      var c = catalog.filter(function (x) {
+        var names = (x.artists && x.artists.length) ? x.artists.join(" ") : (x.artist || "");
+        return (x.album || "").toLowerCase().indexOf(lower) >= 0 ||
+          String(names).toLowerCase().indexOf(lower) >= 0;
+      })[0];
+      if (c) {
+        state.albumQuery = "";
+        $("catalogSearch").value = q; state.catalogQuery = lower; state.catalogPage = 1; renderCatalog();
+        $("catalog").scrollIntoView({ behavior: "smooth" }); toast("已在完整目录中找到相关条目"); return;
+      }
+      toast("没有找到与「" + q + "」匹配的内容");
+    }
+    /* 只有一张命中也要确认后续分片里没有更多，所以先补齐再判断 */
+    if (albumChunk < albumChunksTotal && !albumsLoading) loadAllAlbumChunks(afterAlbumChunks);
+    else afterAlbumChunks();
   }
 
   function initEvents() {
@@ -1124,7 +1228,7 @@
         var i = pair.indexOf("=");
         if (i > 0) params[pair.slice(0, i)] = decodeURIComponent(pair.slice(i + 1).replace(/\+/g, " "));
       });
-      var keys = ["artist", "label", "genre", "tags"];
+      var keys = ["artist", "label", "genre", "tags", "q"];
       var hasFilterKey = keys.some(function (k) { return Object.prototype.hasOwnProperty.call(params, k); });
       /* 只有筛选 hash（含筛选参数）或空 hash（表示无筛选）才处理；
          普通导航锚点（#top / #artists 等）不含筛选信息，忽略以免误清筛选 */
@@ -1132,14 +1236,18 @@
 
       var nextArtist = (params.artist && artists.some(function (a) { return a.name === params.artist; })) ? params.artist : "";
       var nextLabel = (params.label && labels.some(function (l) { return l.name === params.label; })) ? params.label : "";
-      var nextGenre = (params.genre && genres.some(function (g) { return g.name === params.genre; })) ? params.genre : "";
+      var nextGenreRaw = params.genre ? normalizeGenre(params.genre) : "";
+      var nextGenre = (nextGenreRaw && genres.some(function (g) { return g.name === nextGenreRaw; })) ? nextGenreRaw : "";
       var nextTags = params.tags
         ? params.tags.split(",").map(function (t) { return t.trim(); }).filter(function (t) { return tagCounts[t]; })
         : [];
+      var nextQuery = params.q || "";
       var changed = nextArtist !== state.artist || nextLabel !== state.label || nextGenre !== state.genre ||
-        nextTags.join(",") !== state.tags.join(",");
+        nextTags.join(",") !== state.tags.join(",") || nextQuery !== state.albumQuery;
       if (changed) {
         state.artist = nextArtist; state.label = nextLabel; state.genre = nextGenre; state.tags = nextTags;
+        state.albumQuery = nextQuery;
+        state.expanded.album = state.expanded.album || !!nextQuery;
         resetLimit("album");
         /* 从地址栏恢复筛选时抑制回写，避免覆盖历史记录 */
         suppressHash = true;
