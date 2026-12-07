@@ -400,14 +400,15 @@
   }
   function applyAllFilters() {
     writeHash();
-    /* 有筛选条件但分片未齐时：先把剩余分片一次性补齐，最后统一渲染一次，
-       避免每加载一片就触发一次全量 DOM 重建 */
+    /* 先用已加载的分片立即渲染，让筛选点击有即时反馈；
+       剩余分片改为后台补齐，完成后再统一重渲染一次。
+       之前是等全部分片加载完才首次渲染，导致首次筛选要等几秒，
+       期间再次点击还会因为 albumsLoading 被跳过渲染，看起来像要点两次。 */
+    renderFilterViews();
     var filtering = state.artist || state.label || state.tags.length || state.genre || state.albumQuery;
     if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
       loadAllAlbumChunks(renderFilterViews);
-      return;
     }
-    renderFilterViews();
   }
   /* 串行补齐所有剩余专辑分片，但中途不渲染，全部完成后只回调一次 */
   function loadAllAlbumChunks(cb) {
