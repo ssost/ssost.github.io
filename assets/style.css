@@ -605,6 +605,10 @@ body.is-loading .genre-grid { opacity: .3; }
 .modal-vip:hover { color: var(--gold); border-color: var(--gold); background: var(--gold-soft); }
 .modal-vip[href]:hover { cursor: pointer; }
 .modal-vip[hidden], .modal-link[hidden] { display: none; }
+.modal-disclaimer {
+  margin: 18px 0 0; padding-top: 12px; border-top: 1px solid var(--line);
+  font-size: 11px; line-height: 1.7; color: var(--muted);
+}
 .toast {
   position: fixed; bottom: 28px; left: 50%; transform: translateX(-50%); z-index: 200;
   background: var(--surface); border: 1px solid var(--gold); color: var(--text);

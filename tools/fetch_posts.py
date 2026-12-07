@@ -1001,6 +1001,25 @@ def main() -> None:
         except Exception as exc:  # noqa: BLE001
             print(f"旧数据读取失败，改为全量抓取：{exc}")
 
+    # 曲目功能上线前的旧快照只有 summary、没有 tracks；增量模式会原样复用旧贴，
+    # 导致只有新贴有曲目。这里按 firstPostId 回补正文曲目，补完后字段即存在，后续不再重复抓。
+    if old_posts and not args.full:
+        missing = [p for p in old_posts if p.get("firstPostId") and "tracks" not in p]
+        if missing:
+            print(f"检测到 {len(missing)} 篇旧贴缺少 tracks，正在回补曲目…", flush=True)
+            with ThreadPoolExecutor(max_workers=8) as pool:
+                futures = {
+                    pool.submit(fetch_post, str(p["firstPostId"])): p
+                    for p in missing
+                }
+                for future in as_completed(futures):
+                    p = futures[future]
+                    try:
+                        p["tracks"] = parse_tracks(future.result().get("text", ""))
+                    except Exception as exc:  # noqa: BLE001
+                        print(f"  回补 {p.get('id')} 失败: {exc}")
+            print("旧贴曲目回补完成", flush=True)
+
     if old_posts:
         known_ids = {str(p.get("id", "")) for p in old_posts}
         known_ids.update(
