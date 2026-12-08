@@ -58,6 +58,18 @@ GENERIC_ARTIST_MAP = {
     "日本群星（日本Various Artists）": "日本群星",
 }
 
+# 人工确认安全的异写名合并：弱写法 → 规范完整写法（优先保留带别名括号的写法）。
+# 仅合并同一位艺人的不同语言/空格写法，绝不合并身份标注（如「(歌手)」）或
+# 被误当别名的厂牌（如 Position Music —— T0099 是 Michal 个人，T0147 才是厂牌）。
+SAFE_VARIANT_MERGE: dict[str, str] = {
+    "EpicMusicVn": "Epic Music VN",
+    "Jawan Koo": "구자완（Jawan Koo）",
+    "Kitaro": "喜多郎（Kitaro）",
+    "Yoko Shimomura": "下村阳子（Yoko Shimomura）",
+    "薛守哲": "장현철（薛守哲）",
+    "金俊成": "김준성（金俊成）",
+}
+
 
 def to_simplified(text: str) -> str:
     """繁体转简体（仅映射表覆盖的汉字）。"""
@@ -109,6 +121,12 @@ def build_artist_canonical(names) -> dict[str, str]:
         display = canonical_artist(pick)
         for v in variants:
             mapping[v] = display
+
+    # 异写名二次归并：人工确认的弱写法统一指向规范完整写法。
+    # value 再过一次 mapping，确保强写法本身若也被繁简归并，取到最终规范名。
+    for weak, strong in SAFE_VARIANT_MERGE.items():
+        if weak in mapping:
+            mapping[weak] = mapping.get(strong, strong)
     return mapping
 
 

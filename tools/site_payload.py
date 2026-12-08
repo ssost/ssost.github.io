@@ -44,14 +44,30 @@ ALBUM_CHUNK = 200
 
 
 def build_artist_index(posts: list[dict], catalog: list[dict], letter_fn) -> list[dict]:
-    """构建期算好艺人索引，前端直接用，省去运行时遍历。"""
-    counts: dict[str, int] = {}
+    """构建期算好艺人索引，前端直接用，省去运行时遍历。
+
+    同一张专辑在 posts 与 catalog 各出现一次，简单累加会让数字翻倍。
+    改为按专辑编号去重：每位艺人统计其关联的不重复专辑数。
+    这样既保留只在 catalog 里写了艺人的条目（异写名，如「菅野洋子」），
+    又不会把同一张专辑数两遍。
+    """
+    album_sets: dict[str, set[str]] = {}
+
+    def add(name: str, no: str) -> None:
+        if not name:
+            return
+        album_sets.setdefault(name, set()).add(str(no))
+
     for p in posts:
+        no = p.get("no") or p.get("id") or ""
         for a in p.get("artists") or []:
-            counts[a] = counts.get(a, 0) + 1
+            add(a, no)
     for c in catalog:
+        no = c.get("no") or ""
         for a in c.get("artists") or []:
-            counts[a] = counts.get(a, 0) + 1
+            add(a, no)
+
+    counts = {name: len(nos) for name, nos in album_sets.items()}
     items = []
     for name, cnt in counts.items():
         if not name or SKIP_ARTIST_RE.match(name):

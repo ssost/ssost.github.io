@@ -206,25 +206,27 @@
       return;
     }
     var map = {};
-    function add(name, item) {
+    function add(name, no, item) {
       name = String(name || "").trim();
       if (!name || SKIP_ARTIST.test(name)) return;
-      if (!map[name]) map[name] = { name: name, count: 0, items: [] };
-      map[name].count += 1;
+      if (!map[name]) map[name] = { name: name, nos: {}, items: [] };
+      map[name].nos[String(no)] = 1;  /* 按专辑编号去重，避免 posts/catalog 双计 */
       map[name].items.push(item);
     }
     posts.forEach(function (p) {
       var list = p.artists && p.artists.length ? p.artists : [p.artist];
+      var no = p.no || p.id;
       list.forEach(function (a) {
-        add(a, { kind: "post", id: p.id, title: p.title, cover: p.cover, year: p.year, url: p.url });
+        add(a, no, { kind: "post", id: p.id, title: p.title, cover: p.cover, year: p.year, url: p.url });
       });
     });
     catalog.forEach(function (c) {
       var names = (c.artists && c.artists.length) ? c.artists : (c.artist ? [c.artist] : []);
       names.forEach(function (n) {
-        add(n, { kind: "catalog", no: c.no, title: c.album, english: c.english, format: c.format, url: c.url });
+        add(n, c.no, { kind: "catalog", no: c.no, title: c.album, english: c.english, format: c.format, url: c.url });
       });
     });
+    Object.keys(map).forEach(function (k) { map[k].count = Object.keys(map[k].nos).length; });
     artists = Object.keys(map).map(function (k) { return map[k]; })
       .sort(function (a, b) { return b.count - a.count || a.name.localeCompare(b.name, "zh"); });
   }
