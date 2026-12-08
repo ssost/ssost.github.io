@@ -1,1 +1,1 @@
-d2luZG93LlNTT1NUX0RFVEFJTF9PTkU9eyI3NTYiOnsiZnVsbFRpdGxlIjoiW+S6kuWKqF3otZ7liqnpgIHotLXlrr5WSVAgLSBTcG9uc29yc2hpcCBmb3IgVklQIiwidHJhY2tzIjoiIiwiZHJpdmUiOnsibGluayI6IiIsInRleHQiOiIifSwic2luZ2VycyI6W10sImNvbXBvc2VyIjoiIiwiYWxidW1JZCI6IiIsImdlbnJlIjoiIiwic3R5bGUiOiIiLCJwdWJsaXNoZXIiOiIiLCJsYW5ndWFnZSI6IiIsImNhdGVnb3J5IjoiIn19Ow0K
+window.SSOST_DETAIL_ONE={"756":{"fullTitle":"[互动]赞助送贵宾VIP - Sponsorship for VIP","tracks":"","drive":{"link":"","text":""},"singers":[],"composer":"","albumId":"","genre":"","style":"","publisher":"","language":"","category":""}};

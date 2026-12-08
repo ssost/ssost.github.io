@@ -1,1 +1,1 @@
-d2luZG93LlNTT1NUX0RFVEFJTF9PTkU9eyI0NjYiOnsiZnVsbFRpdGxlIjoiW0EwMDAxXem7juWFgeaWhyBIZW5yeSBMYWkg5b2x6KeG5Y6f5aOw6Z+z5LmQ5ZCI6L6RIiwidHJhY2tzIjoiIiwiZHJpdmUiOnsibGluayI6IiIsInRleHQiOiIifSwic2luZ2VycyI6W10sImNvbXBvc2VyIjoiIiwiYWxidW1JZCI6IiIsImdlbnJlIjoiIiwic3R5bGUiOiIiLCJwdWJsaXNoZXIiOiIiLCJsYW5ndWFnZSI6IiIsImNhdGVnb3J5IjoiIn19Ow0K
+window.SSOST_DETAIL_ONE={"466":{"fullTitle":"[A0001]黎允文 Henry Lai 影视原声音乐合辑","tracks":"","drive":{"link":"","text":""},"singers":[],"composer":"","albumId":"","genre":"","style":"","publisher":"","language":"","category":""}};

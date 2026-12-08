@@ -1,1 +1,84 @@
-IiIi5oqKIGRldGFpbHMuanMg5ouG5oiQ5oyJIElEIOeahOWwj+aWh+S7tu+8jOWGheWuueWTiOW4jOWRveWQje+8jOWJjeerr+aMiemcgOWKoOi9veOAggoK55So5rOV77yI5ZyoIGZldGNoX2RyaXZlX2xpbmtzLnB5IOS5i+WQjui/kOihjO+8ie+8mgogICAgcHl0aG9uIHRvb2xzL3NwbGl0X2RldGFpbHMucHkKCui+k+WHuu+8mgogICAgZGF0YS9kZXRhaWxzL2luZGV4LmpzICAgICAgICAgIHdpbmRvdy5TU09TVF9ERVRBSUxfRklMRVMgPSB7IjE0MDUiOiJhM2YyYjFjOSIsIC4uLn0KICAgIGRhdGEvZGV0YWlscy97aWR9LntoYXNofS5qcyAgICB3aW5kb3cuU1NPU1RfREVUQUlMX09ORSA9IHsiMTQwNSI6IHsuLi59fQoK6K6+6K6h6KaB54K577yaCi0g5paH5Lu25ZCN5bim5YaF5a655ZOI5biM77ya6K+m5oOF5YaF5a655Y+Y5LqGIOKGkiDlk4jluIzlj5gg4oaSIOaWsOaWh+S7tuWQjSDihpIg5rWP6KeI5Zmo6Ieq5Yqo5Y+W5paw5YaF5a6577yM56C057yT5a2Y44CCCi0g5q+P5qyh6L+Q6KGM5YWI5Yig6Zmk5pen55qEIHtpZH0ue2hhc2h9Lmpz77yM5YaN5YaZ5paw55qE77yM6YG/5YWN5q6L55WZ5pen5paH5Lu244CCCi0gZGV0YWlscy5qcyDljp/mlofku7bkuI3liqjvvIzkvZzkuLrliqDovb3lpLHotKXml7bnmoTlhZzlupXjgIIKLSDluYLnrYnvvJrlhoXlrrnmsqHlj5jml7bmlrDmlofku7blkI3kuI7ml6fmlofku7blkI3nm7jlkIzvvIxnaXQg5LiN5Lya5Lqn55Sf5beu5byC44CCCiIiIgoKaW1wb3J0IGhhc2hsaWIKaW1wb3J0IGpzb24KaW1wb3J0IHJlCmZyb20gcGF0aGxpYiBpbXBvcnQgUGF0aAoKUk9PVCA9IFBhdGgoX19maWxlX18pLnJlc29sdmUoKS5wYXJlbnQucGFyZW50CkRFVEFJTFNfUEFUSCA9IFJPT1QgLyAiZGF0YSIgLyAiZGV0YWlscy5qcyIKT1VUX0RJUiA9IFJPT1QgLyAiZGF0YSIgLyAiZGV0YWlscyIKUFJFRklYID0gIndpbmRvdy5TU09TVF9ERVRBSUxTPSIKSU5ERVhfUFJFRklYID0gIndpbmRvdy5TU09TVF9ERVRBSUxfRklMRVM9IgpPTkVfUFJFRklYID0gIndpbmRvdy5TU09TVF9ERVRBSUxfT05FPSIKT0xEX1BBVFRFUk4gPSByZS5jb21waWxlKHIiXlxkK1wuWzAtOWEtZl17OH1cLmpzJCIpCgoKZGVmIGR1bXBzKG9iajogZGljdCkgLT4gc3RyOgogICAgcmV0dXJuIGpzb24uZHVtcHMob2JqLCBlbnN1cmVfYXNjaWk9RmFsc2UsIHNlcGFyYXRvcnM9KCIsIiwgIjoiKSkKCgpkZWYgbWFpbigpIC0+IGludDoKICAgIGlmIG5vdCBERVRBSUxTX1BBVEguZXhpc3RzKCk6CiAgICAgICAgcHJpbnQoImRldGFpbHMuanMg5LiN5a2Y5Zyo77yM6Lez6L+H5ouG5YiGIikKICAgICAgICByZXR1cm4gMQoKICAgIHJhdyA9IERFVEFJTFNfUEFUSC5yZWFkX3RleHQoZW5jb2Rpbmc9InV0Zi04IikKICAgIGlmIG5vdCByYXcuc3RhcnRzd2l0aChQUkVGSVgpOgogICAgICAgIHByaW50KCJkZXRhaWxzLmpzIOagvOW8j+W8guW4uO+8iOe8uuWwkeWJjee8gO+8ie+8jOi3s+i/h+aLhuWIhiIpCiAgICAgICAgcmV0dXJuIDEKICAgIHRyeToKICAgICAgICBkZXRhaWxzID0ganNvbi5sb2FkcyhyYXdbbGVuKFBSRUZJWCk6XS5yc3RyaXAoKS5yc3RyaXAoIjsiKSkKICAgIGV4Y2VwdCBqc29uLkpTT05EZWNvZGVFcnJvciBhcyBleGM6CiAgICAgICAgcHJpbnQoZiJkZXRhaWxzLmpzIOino+aekOWksei0pe+8mntleGN977yM6Lez6L+H5ouG5YiGIikKICAgICAgICByZXR1cm4gMQoKICAgIE9VVF9ESVIubWtkaXIocGFyZW50cz1UcnVlLCBleGlzdF9vaz1UcnVlKQogICAgIyDmuIXnkIbkuIrkuIDova7nlJ/miJDnmoTluKblk4jluIzlsI/mlofku7bvvIjkv53nlZkgaW5kZXguanMg5LiO5YW25LuW5paH5Lu277yJCiAgICByZW1vdmVkID0gMAogICAgZm9yIHAgaW4gT1VUX0RJUi5pdGVyZGlyKCk6CiAgICAgICAgaWYgcC5pc19maWxlKCkgYW5kIE9MRF9QQVRURVJOLm1hdGNoKHAubmFtZSk6CiAgICAgICAgICAgIHAudW5saW5rKCkKICAgICAgICAgICAgcmVtb3ZlZCArPSAxCgogICAgbWFwcGluZzogZGljdFtzdHIsIHN0cl0gPSB7fQogICAgdG90YWxfYnl0ZXMgPSAwCiAgICBmb3IgcGlkLCBkZXRhaWwgaW4gZGV0YWlscy5pdGVtcygpOgogICAgICAgIHBpZCA9IHN0cihwaWQpCiAgICAgICAgaWYgbm90IHBpZDoKICAgICAgICAgICAgY29udGludWUKICAgICAgICBwYXlsb2FkID0gZHVtcHMoe3BpZDogZGV0YWlsfSkKICAgICAgICBkaWdlc3QgPSBoYXNobGliLnNoYTI1NihwYXlsb2FkLmVuY29kZSgidXRmLTgiKSkuaGV4ZGlnZXN0KClbOjhdCiAgICAgICAgbmFtZSA9IGYie3BpZH0ue2RpZ2VzdH0uanMiCiAgICAgICAgKE9VVF9ESVIgLyBuYW1lKS53cml0ZV90ZXh0KE9ORV9QUkVGSVggKyBwYXlsb2FkICsgIjtcbiIsIGVuY29kaW5nPSJ1dGYtOCIpCiAgICAgICAgbWFwcGluZ1twaWRdID0gZGlnZXN0CiAgICAgICAgdG90YWxfYnl0ZXMgKz0gbGVuKChPTkVfUFJFRklYICsgcGF5bG9hZCArICI7XG4iKS5lbmNvZGUoInV0Zi04IikpCgogICAgKE9VVF9ESVIgLyAiaW5kZXguanMiKS53cml0ZV90ZXh0KAogICAgICAgIElOREVYX1BSRUZJWCArIGR1bXBzKG1hcHBpbmcpICsgIjtcbiIsIGVuY29kaW5nPSJ1dGYtOCIKICAgICkKICAgIGluZGV4X2J5dGVzID0gbGVuKChJTkRFWF9QUkVGSVggKyBkdW1wcyhtYXBwaW5nKSArICI7XG4iKS5lbmNvZGUoInV0Zi04IikpCgogICAgcHJpbnQoZiLmi4bliIblrozmiJDvvJp7bGVuKG1hcHBpbmcpfSDlvKDkuJPovpEg4oaSIHtsZW4obWFwcGluZyl9IOS4quWwj+aWh+S7tiIpCiAgICBwcmludChmIiAg5riF55CG5pen5paH5Lu2IHtyZW1vdmVkfSDkuKoiKQogICAgcHJpbnQoZiIgIOWwj+aWh+S7tuaAu+iuoSB7dG90YWxfYnl0ZXMgLyAxMDI0Oi4xZn0gS0LvvIzljZXlvKDlubPlnYcge3RvdGFsX2J5dGVzIC8gbWF4KGxlbihtYXBwaW5nKSwgMSkgLyAxMDI0Oi4yZn0gS0IiKQogICAgcHJpbnQoZiIgIOe0ouW8lSBpbmRleC5qcyB7aW5kZXhfYnl0ZXMgLyAxMDI0Oi4xZn0gS0LvvIhnemlwIOWQjuabtOWwj++8iSIpCiAgICByZXR1cm4gMAoKCmlmIF9fbmFtZV9fID09ICJfX21haW5fXyI6CiAgICByYWlzZSBTeXN0ZW1FeGl0KG1haW4oKSkK
+"""把 details.js 拆成按 ID 的小文件，内容哈希命名，前端按需加载。
+
+用法（在 fetch_drive_links.py 之后运行）：
+    python tools/split_details.py
+
+输出：
+    data/details/index.js          window.SSOST_DETAIL_FILES = {"1405":"a3f2b1c9", ...}
+    data/details/{id}.{hash}.js    window.SSOST_DETAIL_ONE = {"1405": {...}}
+
+设计要点：
+- 文件名带内容哈希：详情内容变了 → 哈希变 → 新文件名 → 浏览器自动取新内容，破缓存。
+- 每次运行先删除旧的 {id}.{hash}.js，再写新的，避免残留旧文件。
+- details.js 原文件不动，作为加载失败时的兜底。
+- 幂等：内容没变时新文件名与旧文件名相同，git 不会产生差异。
+"""
+
+import hashlib
+import json
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+DETAILS_PATH = ROOT / "data" / "details.js"
+OUT_DIR = ROOT / "data" / "details"
+PREFIX = "window.SSOST_DETAILS="
+INDEX_PREFIX = "window.SSOST_DETAIL_FILES="
+ONE_PREFIX = "window.SSOST_DETAIL_ONE="
+OLD_PATTERN = re.compile(r"^\d+\.[0-9a-f]{8}\.js$")
+
+
+def dumps(obj: dict) -> str:
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def main() -> int:
+    if not DETAILS_PATH.exists():
+        print("details.js 不存在，跳过拆分")
+        return 1
+
+    raw = DETAILS_PATH.read_text(encoding="utf-8")
+    if not raw.startswith(PREFIX):
+        print("details.js 格式异常（缺少前缀），跳过拆分")
+        return 1
+    try:
+        details = json.loads(raw[len(PREFIX):].rstrip().rstrip(";"))
+    except json.JSONDecodeError as exc:
+        print(f"details.js 解析失败：{exc}，跳过拆分")
+        return 1
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    # 清理上一轮生成的带哈希小文件（保留 index.js 与其他文件）
+    removed = 0
+    for p in OUT_DIR.iterdir():
+        if p.is_file() and OLD_PATTERN.match(p.name):
+            p.unlink()
+            removed += 1
+
+    mapping: dict[str, str] = {}
+    total_bytes = 0
+    for pid, detail in details.items():
+        pid = str(pid)
+        if not pid:
+            continue
+        payload = dumps({pid: detail})
+        digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:8]
+        name = f"{pid}.{digest}.js"
+        (OUT_DIR / name).write_text(ONE_PREFIX + payload + ";\n", encoding="utf-8")
+        mapping[pid] = digest
+        total_bytes += len((ONE_PREFIX + payload + ";\n").encode("utf-8"))
+
+    (OUT_DIR / "index.js").write_text(
+        INDEX_PREFIX + dumps(mapping) + ";\n", encoding="utf-8"
+    )
+    index_bytes = len((INDEX_PREFIX + dumps(mapping) + ";\n").encode("utf-8"))
+
+    print(f"拆分完成：{len(mapping)} 张专辑 → {len(mapping)} 个小文件")
+    print(f"  清理旧文件 {removed} 个")
+    print(f"  小文件总计 {total_bytes / 1024:.1f} KB，单张平均 {total_bytes / max(len(mapping), 1) / 1024:.2f} KB")
+    print(f"  索引 index.js {index_bytes / 1024:.1f} KB（gzip 后更小）")
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
