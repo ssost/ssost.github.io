@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"404":{"fullTitle":"[00387]群星《电视剧主题金曲(港版)SACD》[DSF]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","translation":"","soundEffect":"","region":"","representative":"","artist":"华语群星","artists":["华语群星"],"albumId":"","genre":"","style":"","publisher":"","language":"","category":""}};
