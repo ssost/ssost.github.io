@@ -18697,8 +18697,26 @@
    ],
    "label": "",
    "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914785857-36a913?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914785857-36a913?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01071": {
+   "title": "[01071]陈致逸《法医秦明2清道夫 原声OST》Medical examiner Qinming2 (Original Motion Picture Soundtrack)[[24-48 FLAC]",
+   "artist": "陈致逸",
+   "album": "法医秦明2清道夫 原声OST",
+   "english": "Medical examiner Qinming2 (Original Motion Picture Soundtrack)[",
+   "format": "24-48 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
     "link": "",
-    "text": ""
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
    },
    "sheet": "原声音乐"
   },
@@ -24655,7 +24673,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1070,
+  "原声音乐": 1071,
   "史诗音乐": 300,
   "艺人合集": 7
  }
