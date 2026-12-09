@@ -158,10 +158,13 @@ def parse_summary(text: str) -> str:
 def parse_tracks(text: str) -> str:
     """提取「专辑曲目：」或合集「目录 Catalogue：」段落，保留原始分行，剔除广告/脚本尾巴。"""
     # 兼容三种写法：新碟「专辑曲目：」、目录「曲目Track list：」、合集「目录 Catalogue」
-    m = re.search(r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
+    # 冒号可选：部分帖子写「专辑曲目」后直接换行（如 01056 天浴），没有冒号
+    m = re.search(r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]?\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
+    is_catalogue = False
     if not m:
         # 合集帖：正文用「目录 Catalogue」列条目，如 1992-鲸的寓言[320KMP3]
         m = re.search(r"目录\s*Catalogue\s*[：:]?\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
+        is_catalogue = bool(m)
     if not m:
         return ""
     lines = []
@@ -187,6 +190,15 @@ def parse_tracks(text: str) -> str:
             continue
         # 普通曲目 1. xxx；合集目录 1992-xxx / 2000-xxx（四位年份开头）
         if re.match(r"^(?:\d{1,3}\s*(?:[.、\-－]\s*)?\S|\d{4}\s*[-－—.、]\s*\S)", s):
+            lines.append(s)
+        # 合集目录条目：[编号]专辑名，如 [00345]Various Artists《冰雪奇缘...》
+        # 只在目录段识别，避免把正文里的普通 [标签] 行当成条目
+        elif is_catalogue and re.match(r"^\[[^\]]{1,12}\]\s*\S", s):
+            lines.append(s)
+        # 合集目录条目：纯文字专辑名，如 00287「Nodame Cantabile La Folle Journee Selection」
+        # 目录段里一行通常就是一张专辑，独立成条；排除脚本/广告尾巴
+        elif is_catalogue and len(s) >= 4 and not re.search(
+                r"(登录|登录后|版权|免责|http|www\.|function|hljs|window|currentScript|\{|\}|^\s*$)", s):
             lines.append(s)
         elif lines and not re.search(r"(登录|登录后|版权|免责|http|www\.)", s):
             if len(s) < 120 and not s.startswith("[") and not s.startswith("{") and "function" not in s:
@@ -245,7 +257,7 @@ def _looks_like_artist(s: str) -> bool:
 def _tracks_section(text: str) -> str:
     """截取「专辑曲目：」段落正文（不含标题行）。"""
     m = re.search(
-        r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]\s*\n([\s\S]*?)"
+        r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]?\s*\n([\s\S]*?)"
         r"(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)",
         text or "", re.I,
     )
@@ -276,12 +288,18 @@ def parse_singers(text: str) -> list[str]:
         if not cands:
             continue
         cm = cands[0]
-        name = body[: cm.start()].strip()
-        # 艺人名不应含剧集/节目注释（括号里多个词或较长），也不应过长
-        if not name or len(name) > 30 or not _looks_like_artist(name):
-            continue
-        if name not in found and len(found) < 12:
-            found.append(name)
+        raw_name = body[: cm.start()].strip()
+        # 多位并列艺人用逗号/顿号分隔（'左小祖咒, 范晓萱 - 曲名'），逐个拆开识别；
+        # 顿号 '、' 就在 _looks_like_artist 放行名单里，这里一并拆成独立艺人。
+        # 注意：只拆连接号左侧的"艺人位"，曲名里的逗号（'彭飞 - 王多鱼，你兴奋起来啊！'）
+        # 位于右侧，不会被误拆。
+        names = [n.strip() for n in re.split(r"[,，、]", raw_name) if n.strip()]
+        for name in names:
+            # 艺人名不应含剧集/节目注释（括号里多个词或较长），也不应过长
+            if not name or len(name) > 30 or not _looks_like_artist(name):
+                continue
+            if name not in found and len(found) < 12:
+                found.append(name)
     return found
 
 
