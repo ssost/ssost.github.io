@@ -193,6 +193,16 @@ def write_site_files(
     counts = build_counts(posts)
     core.update(counts)
     core["labelIndex"] = build_label_index(counts["labelCounts"], letter_fn)
+    # 合集类标签（Collection/艺人/厂牌/音效）专辑很少却散落在靠后分片，
+    # 首次点这类筛选要现下分片、慢网下要等数秒。把它们的列表字段内联进
+    # 首屏 site.js（仅约 1KB），点合集/子标签零请求即可渲染。
+    collection_tags = ("Collection", "Artist", "Label", "SoundEffect")
+    sparse = [
+        trim_post(p) for p in posts
+        if any(t in (p.get("tags") or []) for t in collection_tags)
+    ]
+    if sparse:
+        core["sparseTagPosts"] = sparse
     site_path = out_dir / "site.js"
     site_path.write_text("window.SSOST_DATA=" + dumps(core) + ";\n", encoding="utf-8")
 

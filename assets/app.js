@@ -4,6 +4,10 @@
 
   var DATA = window.SSOST_DATA || { posts: [], catalog: [], meta: {} };
   var posts = window.SSOST_ALBUMS || [];
+  /* 合集类标签的专辑已内联在 site.js（数量少、散落在靠后分片），
+     先并入 posts 供筛选使用；后面分片加载时 dedupeAlbums 会去掉重复。 */
+  var sparsePosts = (DATA.sparseTagPosts || []).slice();
+  posts = posts.concat(sparsePosts);
   var seenPostIds = Object.create(null);
   posts = posts.filter(function (p) {
     if (!p || !p.id) return false;
@@ -114,6 +118,8 @@
   };
 
   var SKIP_ARTIST = /^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtrack|Various Artists|群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$/i;
+  /* 合集类标签：专辑已内联在 site.js，筛选时无需下载专辑分片 */
+  var SPARSE_TAGS = ["Collection", "Artist", "Label", "SoundEffect"];
 
   /* 论坛发帖标签：严格按论坛 slug 与用户指定分组 */
   var TAG_GROUPS = [
@@ -466,7 +472,11 @@
        期间再次点击还会因为 albumsLoading 被跳过渲染，看起来像要点两次。 */
     renderFilterViews();
     var filtering = state.artist || state.label || state.tags.length || state.genre || state.albumQuery;
-    if (filtering && albumChunk < albumChunksTotal && !albumsLoading) {
+    /* 合集类标签的专辑已全部内联在首屏，点它们无需下分片；
+       否则筛选会触发 6 片下载，占满连接把随后点开的曲目挤到最后。 */
+    var onlySparseTags = state.tags.length && !state.artist && !state.label && !state.genre && !state.albumQuery &&
+      state.tags.every(function (t) { return SPARSE_TAGS.indexOf(t) >= 0; });
+    if (filtering && !onlySparseTags && albumChunk < albumChunksTotal && !albumsLoading) {
       loadAllAlbumChunks(renderFilterViews);
     }
   }
@@ -734,7 +744,7 @@
     if (state.albumQuery && list.length > state.albumLimit) state.albumLimit = list.length;
     var shown = list.slice(0, state.albumLimit);
     if (!shown.length) {
-      var pending = albumChunk < albumChunksTotal;
+      var pending = albumChunk < albumChunksTotal || albumsLoading;
       $("albumGrid").innerHTML = pending
         ? '<div class="album-empty">正在载入专辑列表…</div>'
         : '<div class="album-empty">当前条件下没有专辑，试试清除筛选</div>';
@@ -1407,18 +1417,10 @@
     initStats(); renderLetters(); renderArtists(); renderLabels(); renderFilters();
     renderGenres(); renderAlbums(); updateAlbumsHint();
     renderCatalog(); initEvents(); applyHash();
-    /* 详情改为按需加载：不再空闲预取，避免后台下载 1.5MB 抢带宽。
-       专辑基础分片（6 片共约 100KB gzip）则在首屏空闲时并行补齐：
-       之前首次点标签筛选要串行等 6 次往返（慢网实测 9 秒），
-       预取后点筛选直接用本地数据渲染；预取未完成也不阻塞点击，完成后自动重渲染。 */
-    if (albumChunk < albumChunksTotal) {
-      var prefetchChunks = function () { loadAllAlbumChunks(renderFilterViews); };
-      /* 必须等 load 之后再预取：首屏带宽先留给自己，否则首屏会被拖慢一倍 */
-      window.addEventListener("load", function () {
-        if ("requestIdleCallback" in window) requestIdleCallback(prefetchChunks, { timeout: 1500 });
-        else setTimeout(prefetchChunks, 800);
-      });
-    }
+    /* 不做任何后台分片预取：实测打开就点专辑时，预取的 6 个分片会占满
+       浏览器并发连接，把详情小文件挤到最后（曲目从 560ms 变 4343ms）。
+       合集类标签的专辑已内联在首屏 site.js，点这类筛选零请求；
+       其它筛选首次点击时按需并行补齐分片即可。 */
   }
 
   boot();
