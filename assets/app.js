@@ -39,7 +39,11 @@
 
   /* 加载 id→哈希 映射（很小，约 20KB），只需一次 */
   function loadDetailIndex(cb) {
-    if (DETAIL_FILES) { cb(); return; }
+    /* 首页空闲时可能已预取过 index.js，直接复用，省一次往返 */
+    if (DETAIL_FILES || window.SSOST_DETAIL_FILES) {
+      DETAIL_FILES = DETAIL_FILES || window.SSOST_DETAIL_FILES;
+      cb(); return;
+    }
     detailFileCallbacks.push(cb);
     if (detailFileRequested) return;
     detailFileRequested = true;
@@ -241,6 +245,18 @@
   /* ---------- 索引构建 ---------- */
   var artists = [], labels = [], genres = [], tagCounts = {}, genreAlias = {};
 
+  /* 厂牌可能是多家并列（如「㈜블렌딩, ㈜싱크팝」）：
+     优先取 labels 多值列表，旧数据回退到单个 label 字段。 */
+  function labelListOf(p) {
+    if (!p) return [];
+    var list = p.labels && p.labels.length ? p.labels : [];
+    if (!list.length) {
+      var single = String(p.label || "").trim();
+      list = single ? [single] : [];
+    }
+    return list.map(function (s) { return String(s).trim(); }).filter(Boolean);
+  }
+
   function buildArtists() {
     // 构建期已算好艺人索引（更小、更快），没有时才回退到运行时统计
     if (DATA.artists && DATA.artists.length) {
@@ -285,9 +301,9 @@
     if (!map) {
       map = {};
       posts.forEach(function (p) {
-        var name = String(p.label || "").trim();
-        if (!name) return;
-        map[name] = (map[name] || 0) + 1;
+        labelListOf(p).forEach(function (name) {
+          map[name] = (map[name] || 0) + 1;
+        });
       });
     }
     labels = Object.keys(map).map(function (k) { return { name: k, count: map[k] }; })
@@ -454,30 +470,35 @@
       loadAllAlbumChunks(renderFilterViews);
     }
   }
-  /* 串行补齐所有剩余专辑分片，但中途不渲染，全部完成后只回调一次 */
+  /* 并行补齐所有剩余专辑分片：一次并发请求全部，避免串行累加 RTT。
+     原实现逐片串行下载（6 片 = 6 次往返），慢网下首次筛选要等几十秒。
+     用 async=false 让脚本按插入顺序执行，保持列表顺序与串行版一致。 */
   function loadAllAlbumChunks(cb) {
+    if (albumChunk >= albumChunksTotal) { if (cb) cb(); return; }
     albumsLoading = true;
-    function next() {
-      if (albumChunk >= albumChunksTotal) {
-        albumsLoading = false;
-        if (cb) cb();
-        return;
-      }
-      var n = albumChunk;
-      albumChunk += 1;
-      var s = document.createElement("script");
-      s.src = "data/albums" + n + ".js";
-      s.onload = function () {
-        posts = dedupeAlbums(window.SSOST_ALBUMS || posts);
-        next();
-      };
-      s.onerror = function () {
-        albumChunk = n; albumsLoading = false;
-        if (cb) cb();
-      };
-      document.head.appendChild(s);
+    var total = albumChunksTotal - albumChunk;
+    var done = 0;
+    var firstFailed = -1;
+    for (var n = albumChunk; n < albumChunksTotal; n++) {
+      (function (idx) {
+        var s = document.createElement("script");
+        s.src = "data/albums" + idx + ".js";
+        s.async = false;   /* 并行下载、按序执行，专辑顺序不变 */
+        s.onload = function () { if (++done === total) finish(); };
+        s.onerror = function () {
+          if (firstFailed < 0 || idx < firstFailed) firstFailed = idx;
+          if (++done === total) finish();
+        };
+        document.head.appendChild(s);
+      })(n);
     }
-    next();
+    albumChunk = albumChunksTotal;   /* 立即占位，避免重复触发 */
+    function finish() {
+      posts = dedupeAlbums(window.SSOST_ALBUMS || posts);
+      albumChunk = firstFailed >= 0 ? firstFailed : albumChunksTotal;  /* 失败留待下次重试 */
+      albumsLoading = false;
+      if (cb) cb();
+    }
   }
   function selectArtist(name) {
     state.artist = state.artist === name ? "" : name;
@@ -591,7 +612,7 @@
         var list = p.artists && p.artists.length ? p.artists : [p.artist];
         if (list.indexOf(state.artist) === -1) return false;
       }
-      if (state.label && String(p.label || "").trim() !== state.label) return false;
+      if (state.label && labelListOf(p).indexOf(state.label) === -1) return false;
       if (state.genre) {
         var gs = p.genres || [];
         if (gs.indexOf(state.genre) === -1 && !gs.some(function (g) { return normalizeGenre(g) === state.genre; })) return false;
@@ -726,7 +747,7 @@
         '<div class="album-cover">' + coverHtml(p) + '<span class="album-badge" title="' + esc(badge) + '">' + esc(badge) + "</span></div>" +
         '<div class="album-body"><div class="album-title">' + esc(p.title) + "</div>" +
         '<div class="album-artist">' + esc(p.artist || "原声带") + "</div>" +
-        '<div class="album-meta"><span>' + esc(p.year || p.release || "—") + "</span><span>" + esc(p.label || "—") + "</span></div></div></article>";
+        '<div class="album-meta"><span>' + esc(p.year || p.release || "—") + "</span><span>" + esc(labelListOf(p).join(" / ") || "—") + "</span></div></div></article>";
     }).join("");
     Array.prototype.forEach.call($("albumGrid").querySelectorAll(".album-card"), function (card) {
       card.addEventListener("click", function () { openModal(card.getAttribute("data-id")); });
@@ -848,7 +869,7 @@
     var artistVal = p.artists && p.artists.length ? p.artists : (p.artist ? [p.artist] : []);
     var rows = [
       ["艺人 Artist", filterLinksHtml("artist", artistVal)],
-      ["品牌 Label", filterLinkHtml("label", p.label)],
+      ["厂牌 Label", filterLinksHtml("label", labelListOf(p))],
       ["类型 Genre", filterLinksHtml("genre", p.genres || [], /[;；,，/]/)],
       ["发布 Release", p.release],
       ["格式 Format", p.format]
@@ -885,7 +906,7 @@
       ["地区 Region", det.region],
       ["代表 Representative", det.representative],
       ["作曲 Composer", det.composer],
-      ["品牌 Label", filterLinkHtml("label", p.label)],
+      ["厂牌 Label", filterLinksHtml("label", labelListOf(det).length ? labelListOf(det) : labelListOf(p))],
       ["编号 ID", det.albumId],
       ["类型 Genre", filterLinksHtml("genre", genreVal, /[;；,，/]/)],
       ["音效 Sound Effect", det.soundEffect],
@@ -896,16 +917,28 @@
       ["语种 Language", det.language],
       ["类别 Category", det.category]
     ];
-    if (det.singers && det.singers.length) rows.push(["演唱 / 演奏", det.singers.map(esc).join('<span class="meta-sep"> / </span>')]);
+    /* 演唱 / 演奏：多首曲目常有多位演唱者，逐个列出并可换行，避免挤成一长串 */
+    if (det.singers && det.singers.length) {
+      rows.push(["演唱 / 演奏", det.singers.map(function (s) {
+        return '<span class="singer-item">' + esc(s) + "</span>";
+      }).join("")]);
+    }
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
-      var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || r[0].indexOf("艺人") === 0 || String(r[1]).length > 38) ? " wide" : "";
+      var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || r[0].indexOf("艺人") === 0
+        || r[0].indexOf("演唱") === 0 || String(r[1]).length > 38) ? " wide" : "";
       return '<div class="meta-item' + wide + '"><dt>' + esc(r[0]) + "</dt><dd>" + r[1] + "</dd></div>";
     }).join("");
     bindModalFilters();
-    /* 曲目替代简介：按行渲染，保留编号与分隔 */
+    /* 曲目替代简介：按行渲染，保留编号与分隔；
+       多专辑（CD 1 / CD 2）标记行单独渲染成分段标题，曲目分行列出。 */
     var tracks = det.tracks || "";
     if (tracks) {
       $("modalSummary").innerHTML = tracks.split("\n").map(function (line) {
+        var s = line.trim();
+        if (!s) return "";
+        if (/^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s)) {
+          return '<div class="track-disc">' + esc(s) + "</div>";
+        }
         return '<div class="track-line">' + esc(line) + "</div>";
       }).join("");
     } else {
@@ -1374,7 +1407,18 @@
     initStats(); renderLetters(); renderArtists(); renderLabels(); renderFilters();
     renderGenres(); renderAlbums(); updateAlbumsHint();
     renderCatalog(); initEvents(); applyHash();
-    /* 详情改为按需加载：不再空闲预取，避免后台下载 1.5MB 抢带宽 */
+    /* 详情改为按需加载：不再空闲预取，避免后台下载 1.5MB 抢带宽。
+       专辑基础分片（6 片共约 100KB gzip）则在首屏空闲时并行补齐：
+       之前首次点标签筛选要串行等 6 次往返（慢网实测 9 秒），
+       预取后点筛选直接用本地数据渲染；预取未完成也不阻塞点击，完成后自动重渲染。 */
+    if (albumChunk < albumChunksTotal) {
+      var prefetchChunks = function () { loadAllAlbumChunks(renderFilterViews); };
+      /* 必须等 load 之后再预取：首屏带宽先留给自己，否则首屏会被拖慢一倍 */
+      window.addEventListener("load", function () {
+        if ("requestIdleCallback" in window) requestIdleCallback(prefetchChunks, { timeout: 1500 });
+        else setTimeout(prefetchChunks, 800);
+      });
+    }
   }
 
   boot();

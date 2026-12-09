@@ -567,6 +567,19 @@ body.is-loading .genre-grid { opacity: .3; }
 .meta-sep { color: var(--muted); margin: 0 4px; }
 .track-line { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .track-line:last-child { border-bottom: 0; }
+/* 多专辑分段标记（CD 1 / CD 2）：作为小标题，区别于具体曲目行 */
+.track-disc {
+  margin: 10px 0 4px; padding: 2px 0 3px;
+  font-weight: 600; font-size: 11px; letter-spacing: .06em;
+  color: var(--text); border-bottom: 1px solid var(--line-strong, var(--line));
+}
+.track-disc:first-child { margin-top: 0; }
+/* 演唱 / 演奏：每位演唱者一个独立标签，自动换行 */
+.singer-item {
+  display: inline-block; margin: 0 8px 4px 0; padding: 1px 8px;
+  border: 1px solid var(--line); border-radius: 999px;
+  background: var(--surface-2); font-size: 11px; line-height: 1.7;
+}
 .genre-chip {
   display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border-radius: 999px;
   border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 11px;

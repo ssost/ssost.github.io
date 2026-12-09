@@ -165,9 +165,25 @@ def parse_tracks(text: str) -> str:
     if not m:
         return ""
     lines = []
+    cur_disc = ""
     for line in m.group(1).split("\n"):
         s = line.strip()
         if not s:
+            continue
+        # 多专辑标记：独立成行的 'CD 1' / 'Disc 2'，保留下来用于分段显示
+        dm = re.match(r"(?i)^(CD|Disc|DISC)\s*([0-9１-９]{1,2})\b\s*$", s)
+        if dm:
+            cur_disc = f"CD {dm.group(2)}"
+            lines.append(cur_disc)
+            continue
+        # 双层序号 '1.01. 曲名'（CD 1 曲目 01）→ 拆成 CD 标记 + 单层曲目号
+        dm = re.match(r"^(\d{1,2})\.(\d{1,3})[.、]\s*(.+)$", s)
+        if dm:
+            disc = f"CD {dm.group(1)}"
+            if disc != cur_disc:
+                cur_disc = disc
+                lines.append(disc)
+            lines.append(f"{dm.group(2)}. {dm.group(3)}")
             continue
         # 普通曲目 1. xxx；合集目录 1992-xxx / 2000-xxx（四位年份开头）
         if re.match(r"^(?:\d{1,3}\s*(?:[.、\-－]\s*)?\S|\d{4}\s*[-－—.、]\s*\S)", s):
@@ -180,26 +196,91 @@ def parse_tracks(text: str) -> str:
         if not out or s != out[-1]:
             out.append(s)
     # 瘦身：去时长括号、压空格、限制行数，控制 details.js 体积
+    # CD 分段标记不计入曲目条数上限，否则多 CD 合辑会被过早截断
+    MAX_TRACKS = 100
+    kept: list[str] = []
+    track_count = 0
+    for line in out:
+        is_disc = bool(re.match(r"(?i)^(?:CD|Disc|DISC)\s*[0-9１-９]{1,2}\b", line))
+        if not is_disc:
+            if track_count >= MAX_TRACKS:
+                continue
+            track_count += 1
+        kept.append(line)
     slim = []
-    for line in out[:60]:
+    for line in kept:
         line = re.sub(r"[\(\[（]\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\)\]）]", "", line)
         line = re.sub(r"\s{2,}", " ", line).strip()
         if line:
             slim.append(line)
-    if len(out) > 60:
-        slim.append(f"… 另有 {len(out) - 60} 首，详见原帖")
+    if track_count > MAX_TRACKS:
+        slim.append(f"… 另有 {track_count - MAX_TRACKS} 首，详见原帖")
     return "\n".join(slim)
 
 
+def _looks_like_artist(s: str) -> bool:
+    """判断片段是否像艺人名。
+
+    艺人名特征：短、不含逗号/斜杠等强标点。
+    括号有两种情况都允许：
+      · '닉앤쌔미 (Nick & Sammy)'        → 括号里是英文别名，属于艺人
+      · '사랑을 말해요 (MBC 금 나와라 …)' → 括号里是节目注释，属于曲名
+    判据：括号内容若明显偏长（超过 20 字），更像节目注释。
+    """
+    s = (s or "").strip()
+    if not s or len(s) > 30:
+        return False
+    if re.match(r"^\d", s):
+        return False
+    # 含强标点的多半是曲名；但中文顿号 '、' 常用于并列艺人（严屹宽、杜若溪），需放行
+    if re.search(r"[,，。/\\|~!！?？:：]", s):
+        return False
+    # 括号注释：内容过长判为曲名
+    for inner in re.findall(r"[（(]([^）)]*)[）)]", s):
+        if len(inner.strip()) > 20:
+            return False
+    return True
+
+
+def _tracks_section(text: str) -> str:
+    """截取「专辑曲目：」段落正文（不含标题行）。"""
+    m = re.search(
+        r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]\s*\n([\s\S]*?)"
+        r"(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)",
+        text or "", re.I,
+    )
+    return m.group(1) if m else ""
+
+
 def parse_singers(text: str) -> list[str]:
-    """从曲目列表里提取演唱者，如 '1.张杰 - 如歌'。"""
+    """从「专辑曲目」段落里提取演唱者，如 '01. Lee Ji Yong - Overture'。
+
+    只解析曲目段正文：正文里在曲目之前常还有 [Credit] 制作名单等段落，
+    那里 '曲名 – 艺人' 与 '艺人 - 曲名' 两种写法并存，混在一起会解析错乱。
+    曲目段内格式统一为 '艺人 - 曲名'，取分隔符左侧即可；
+    双层序号 '1.01. 艺人 - 曲名'（CD 序号 + 曲目号）同样支持。
+    """
+    section = _tracks_section(text)
+    if not section:
+        return ""
     found: list[str] = []
-    for line in text.split("\n"):
-        m = re.match(r"^\s*\d{1,3}[.、]\s*([^-\n]{1,40}?)\s*[-–—]\s*", line)
+    for line in section.split("\n"):
+        # 兼容单层 '01. 曲名' 与双层 '1.01. 曲名'（CD 序号 + 曲目号）
+        m = re.match(r"^\s*(?:\d{1,2}\.)?\d{1,3}[.、]\s*(.+)$", line)
         if not m:
             continue
-        name = m.group(1).strip()
-        if name and name not in found and len(found) < 12:
+        body = m.group(1)
+        # 曲目段内格式为 '艺人 - 曲名'，取第一个分隔符左侧为艺人；
+        # 曲名本身可能含连字符（'The Brothers - Second Part'），故不能取最后一个
+        cands = list(re.finditer(r"\s+[-–—]\s+", body))
+        if not cands:
+            continue
+        cm = cands[0]
+        name = body[: cm.start()].strip()
+        # 艺人名不应含剧集/节目注释（括号里多个词或较长），也不应过长
+        if not name or len(name) > 30 or not _looks_like_artist(name):
+            continue
+        if name not in found and len(found) < 12:
             found.append(name)
     return found
 
@@ -390,6 +471,8 @@ def parse_post_fields(text: str, title: str) -> dict:
     # 厂牌/音效：厂牌兼容品牌/唱片公司等多种中文写法；音效取「音效 Sound Effect」
     label_raw = (pick_field(text, "厂牌", "Label") or pick_field(text, "品牌", "Label")
                  or pick(text, "唱片公司", "发行公司", "出版公司"))
+    # 厂牌可能多家并列（如「㈜블렌딩, ㈜싱크팝」），按 , / ; 拆成多值
+    label_list = split_multi(label_raw, r"[,，/;；]")
     sound_raw = pick_field(text, "音效", r"Sound\s*Effect")
     # 合集帖简介上方的展示字段：地区 / 代表，与艺人/译名/类型同样有无空格都识别
     region_raw = pick_field(text, "地区", "Region") or pick(text, "地区Region", "地区")
@@ -404,6 +487,7 @@ def parse_post_fields(text: str, title: str) -> dict:
         "representative": representative_raw,
         "composer": pick(text, "作曲Composer", "作曲"),
         "label": label_raw,
+        "labels": label_list,
         "soundEffect": sound_raw,
         "albumId": pick(text, "编号ID", "编号"),
         "genre": genre_raw,
@@ -573,6 +657,7 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
         "soundEffect": fields["soundEffect"],
         "composer": fields["composer"],
         "label": fields["label"],
+        "labels": fields["labels"],
         "albumId": fields["albumId"],
         "genre": fields["genre"],
         "genres": genres,

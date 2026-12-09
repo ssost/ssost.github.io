@@ -30,13 +30,13 @@ VIP_TEXT = "SSOSTVIP成员查看(搜搜原声微信公众号私信：赞助)"
 # 新碟列表（首屏）需要的字段：卡片展示 + 标签/类型/厂牌筛选
 LIST_FIELDS = (
     "id", "no", "title", "artist", "artists", "cover",
-    "tags", "format", "year", "label", "release", "genres",
+    "tags", "format", "year", "label", "labels", "release", "genres",
 )
 
 # 弹窗详情专属字段：按需加载
 DETAIL_FIELDS = (
     "fullTitle", "tracks", "drive", "singers", "composer", "translation", "soundEffect",
-    "region", "representative", "artist", "artists",
+    "region", "representative", "artist", "artists", "label", "labels",
     "albumId", "genre", "style", "publisher", "language", "category",
 )
 
@@ -97,9 +97,16 @@ def build_counts(posts: list[dict]) -> dict[str, dict[str, int]]:
     for p in posts:
         for t in p.get("tags") or []:
             tags[t] = tags.get(t, 0) + 1
-        label = str(p.get("label") or "").strip()
-        if label:
-            labels[label] = labels.get(label, 0) + 1
+        # 厂牌可能多家并列（如「㈜블렌딩, ㈜싱크팝」）：按多值列表逐个统计，
+        # 旧数据只有单值 label 时回退用它
+        label_list = p.get("labels") or []
+        if not label_list:
+            single = str(p.get("label") or "").strip()
+            label_list = [single] if single else []
+        for name in label_list:
+            name = str(name).strip()
+            if name:
+                labels[name] = labels.get(name, 0) + 1
         for g in p.get("genres") or []:
             genres[g] = genres.get(g, 0) + 1
     return {"tagCounts": tags, "labelCounts": labels, "genreCounts": genres}

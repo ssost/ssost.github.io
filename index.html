@@ -246,6 +246,17 @@
 <script>
 /* 完整目录较重，等首屏渲染完再异步加载，不阻塞打开速度 */
 (function () {
+  /* 详情索引只有约 10KB（gzip），首屏空闲时预取。
+     这样点专辑时只需再下载一张详情小文件，不必先等索引再等详情两次往返。 */
+  function prefetchDetailIndex() {
+    if (window.SSOST_DETAIL_FILES) return;
+    var s = document.createElement("script");
+    s.src = "data/details/index.js";
+    document.head.appendChild(s);
+  }
+  if ("requestIdleCallback" in window) requestIdleCallback(prefetchDetailIndex, { timeout: 5000 });
+  else setTimeout(prefetchDetailIndex, 1500);
+
   var catalogRequested = false;
   function loadCatalog() {
     if (catalogRequested) return;
@@ -272,8 +283,9 @@
   }
   if ("requestIdleCallback" in window) requestIdleCallback(nearCatalog, { timeout: 2500 });
   else setTimeout(nearCatalog, 1200);
-  /* 兜底：3 秒后无论如何都把目录补上，避免个别浏览器不触发观察器 */
-  setTimeout(loadCatalog, 3000);
+  /* 兜底延后到 10 秒：目录 348KB 不再和首次筛选/首次打开详情抢带宽。
+     用户滚动到目录区时观察器会立即加载，不受此兜底影响。 */
+  setTimeout(loadCatalog, 10000);
 })();
 </script>
 <script>
