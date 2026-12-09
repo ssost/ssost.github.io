@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"756":{"fullTitle":"[互动]赞助送贵宾VIP - Sponsorship for VIP","tracks":"","drive":{"link":"","text":""},"singers":[],"composer":"","translation":"","soundEffect":"","region":"","representative":"","artist":"","artists":[],"label":"","labels":[],"albumId":"","genre":"","style":"","publisher":"","language":"","category":""}};
