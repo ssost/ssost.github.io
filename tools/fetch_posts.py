@@ -76,6 +76,12 @@ TAG_GROUPS = {
         ("Documentary", "纪录片"), ("Stage", "舞台"), ("EPIC", "史诗"),
         ("Assorted", "精选"), ("VIP", "VIP"),
     ],
+    # 合集子标签：论坛里艺人/厂牌/音效是「合集」(id17) 的子标签，作为独立筛选维度
+    # 冷门标签 BegSong/Ultimate-VIP/Help 不纳入；Ultimate-VIP(至尊) 展示上归到 VIP
+    "合集": [
+        ("Collection", "合集"), ("Artist", "艺人"),
+        ("Label", "厂牌"), ("SoundEffect", "音效"),
+    ],
 }
 ALL_TAG_SLUGS = {slug for group in TAG_GROUPS.values() for slug, _ in group}
 
@@ -115,6 +121,18 @@ def pick(text: str, *labels: str, strict: bool = False) -> str:
     return ""
 
 
+def pick_field(text: str, cn: str, en: str) -> str:
+    """合集字段：中文名+英文名，有无空格都识别（艺人Artist / 艺人 Artist 等价）。
+    行首匹配，避免正文里的「专辑类型：」误命中「类型 Genre」。"""
+    pattern = rf"(?m)^[ \t]*{cn}\s*{en}\s*[：:][ \t]*([^\n]+)"
+    m = re.search(pattern, text, re.I)
+    if m:
+        return m.group(1).strip()
+    # 兼容只有中文名的写法（艺人：/厂牌：）
+    m = re.search(rf"(?m)^[ \t]*{cn}\s*[：:][ \t]*([^\n]+)", text)
+    return m.group(1).strip() if m else ""
+
+
 def split_multi(value: str, seps: str = r"[/;；]") -> list[str]:
     """论坛里的多值字段以 / 或 ;（含全角；）分隔；类型字段还兼容逗号。"""
     if not value:
@@ -138,9 +156,12 @@ def parse_summary(text: str) -> str:
 
 
 def parse_tracks(text: str) -> str:
-    """提取「专辑曲目：」段落，保留原始分行，剔除广告/脚本尾巴。"""
-    # 兼容两种写法：新碟「专辑曲目：」与目录「曲目Track list：/曲目Tracklist：」
+    """提取「专辑曲目：」或合集「目录 Catalogue：」段落，保留原始分行，剔除广告/脚本尾巴。"""
+    # 兼容三种写法：新碟「专辑曲目：」、目录「曲目Track list：」、合集「目录 Catalogue」
     m = re.search(r"(?:专辑曲目|曲目\s*Track\s*list|曲目Tracklist|曲目列表|曲目)\s*[：:]\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
+    if not m:
+        # 合集帖：正文用「目录 Catalogue」列条目，如 1992-鲸的寓言[320KMP3]
+        m = re.search(r"目录\s*Catalogue\s*[：:]?\s*\n([\s\S]*?)(?:\n\s*【|\n\s*此内容登录|\n\s*if\s*\(window|\Z)", text, re.I)
     if not m:
         return ""
     lines = []
@@ -148,7 +169,8 @@ def parse_tracks(text: str) -> str:
         s = line.strip()
         if not s:
             continue
-        if re.match(r"^\d{1,3}\s*(?:[.、\-－]\s*)?\S", s):
+        # 普通曲目 1. xxx；合集目录 1992-xxx / 2000-xxx（四位年份开头）
+        if re.match(r"^(?:\d{1,3}\s*(?:[.、\-－]\s*)?\S|\d{4}\s*[-－—.、]\s*\S)", s):
             lines.append(s)
         elif lines and not re.search(r"(登录|登录后|版权|免责|http|www\.)", s):
             if len(s) < 120 and not s.startswith("[") and not s.startswith("{") and "function" not in s:
@@ -354,7 +376,8 @@ def parse_post_fields(text: str, title: str) -> dict:
     """统一解析帖子正文的元数据字段，艺人严格取「艺人Artist：/艺人：」。"""
     full_title = parse_full_title(text, title)
     # 艺人优先取正文字段，多位以 / ; & | 、 . 区分；没有字段时才退回完整标题
-    artist_raw = pick(text, "艺人Artist", "艺人")
+    # pick_field 对「艺人Artist / 艺人 Artist / 艺人：」有无空格都识别
+    artist_raw = pick_field(text, "艺人", "Artist") or pick(text, "艺人Artist", "艺人")
     artists = split_artists(artist_raw)
     artist_source = "field"
     if not artists:
@@ -362,15 +385,26 @@ def parse_post_fields(text: str, title: str) -> dict:
         artists = split_artists(fallback_artist)
         artist_source = "title"
     # 类型只认「类型Genre / 类型」行，专辑风格单独存放，不混进类型
-    genre_raw = pick(text, "类型Genre", "类型", strict=True)
+    genre_raw = pick_field(text, "类型", "Genre") or pick(text, "类型Genre", "类型", strict=True)
     style_raw = pick(text, "专辑风格", "风格", strict=True)
+    # 厂牌/音效：厂牌兼容品牌/唱片公司等多种中文写法；音效取「音效 Sound Effect」
+    label_raw = (pick_field(text, "厂牌", "Label") or pick_field(text, "品牌", "Label")
+                 or pick(text, "唱片公司", "发行公司", "出版公司"))
+    sound_raw = pick_field(text, "音效", r"Sound\s*Effect")
+    # 合集帖简介上方的展示字段：地区 / 代表，与艺人/译名/类型同样有无空格都识别
+    region_raw = pick_field(text, "地区", "Region") or pick(text, "地区Region", "地区")
+    representative_raw = pick_field(text, "代表", "Representative") or pick(text, "代表Representative", "代表")
     return {
         "fullTitle": full_title,
         "artist": artists[0] if artists else "",
         "artists": artists,
         "artistSource": artist_source,
+        "translation": pick_field(text, "译名", "Translation") or pick(text, "译名 Translation", "译名Translation", "译名", "英文名", "English Name"),
+        "region": region_raw,
+        "representative": representative_raw,
         "composer": pick(text, "作曲Composer", "作曲"),
-        "label": pick(text, "品牌Label", "唱片公司", "发行公司", "出版公司"),
+        "label": label_raw,
+        "soundEffect": sound_raw,
         "albumId": pick(text, "编号ID", "编号"),
         "genre": genre_raw,
         "genres": split_multi(genre_raw, r"[/;；,，]"),
@@ -533,6 +567,10 @@ def build_post(disc: dict, post: dict, tag_names: dict[str, str], ref: dict | No
         "artist": artist,
         "artists": artists,
         "singers": singers,
+        "translation": fields["translation"],
+        "region": fields["region"],
+        "representative": fields["representative"],
+        "soundEffect": fields["soundEffect"],
         "composer": fields["composer"],
         "label": fields["label"],
         "albumId": fields["albumId"],

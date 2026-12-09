@@ -35,7 +35,8 @@ LIST_FIELDS = (
 
 # 弹窗详情专属字段：按需加载
 DETAIL_FIELDS = (
-    "fullTitle", "tracks", "drive", "singers", "composer",
+    "fullTitle", "tracks", "drive", "singers", "composer", "translation", "soundEffect",
+    "region", "representative", "artist", "artists",
     "albumId", "genre", "style", "publisher", "language", "category",
 )
 

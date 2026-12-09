@@ -7,6 +7,15 @@ on:
     # 每周日 01:47 全量重建一次，清除已删除/合并的主题（增量模式只增不删）
     - cron: '47 1 * * 0'
   workflow_dispatch:
+    inputs:
+      full:
+        description: '强制全量重建（同步已修改/删除的主题，重抓正文与新字段）'
+        required: false
+        default: 'false'
+        type: choice
+        options:
+          - 'false'
+          - 'true'
 
 permissions:
   contents: write
@@ -48,7 +57,11 @@ jobs:
         continue-on-error: true
         run: |
           WEEK=$(date -u +%V)
-          if [ "$(date -u +%u)" = "7" ] && [ "$(date -u +%H%M)" = "0147" ] && [ $((10#${WEEK#0} % 2)) = 0 ]; then
+          # 手动触发时若选择 full=true，或双周周日定时，走全量重建
+          if [ "${{ github.event.inputs.full }}" = "true" ]; then
+            echo "手动触发全量重建：同步已删除/修改的主题，重抓正文与新字段"
+            python tools/fetch_posts.py --full --limit 0 --cover-limit 500
+          elif [ "$(date -u +%u)" = "7" ] && [ "$(date -u +%H%M)" = "0147" ] && [ $((10#${WEEK#0} % 2)) = 0 ]; then
             echo "双周全量重建（第 ${WEEK} 周）：同步已删除/修改的主题"
             python tools/fetch_posts.py --full --limit 0 --cover-limit 500
           else

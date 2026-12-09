@@ -115,19 +115,24 @@
   var TAG_GROUPS = [
     { name: "地区", tags: ["Chinese", "Japanese&Korean", "Europe&America", "HongKong&Taiwan", "Others"] },
     { name: "音质", tags: ["Lossy", "Lossless", "hi-res", "dsd", "itunes"] },
-    { name: "题材", tags: ["Movies&TV", "Animation", "game", "Documentary", "Stage", "EPIC", "Assorted", "VIP"] }
+    { name: "题材", tags: ["Movies&TV", "Animation", "game", "Documentary", "Stage", "EPIC", "Assorted", "VIP"] },
+    /* 合集子标签：论坛里艺人/厂牌/音效是「合集」的子标签，作为独立维度放在题材之后 */
+    { name: "合集", tags: ["Collection", "Artist", "Label", "SoundEffect"] }
   ];
   var TAG_LABEL = {
     "Chinese": "华语", "Japanese&Korean": "日韩", "Europe&America": "欧美", "HongKong&Taiwan": "港台", "Others": "其他",
     "Lossy": "有损", "Lossless": "无损", "hi-res": "Hi-Res", "dsd": "DSD", "itunes": "iTunes",
     "Movies&TV": "影视", "Animation": "动画", "game": "游戏", "Documentary": "纪录片", "Stage": "舞台",
-    "EPIC": "史诗", "Assorted": "精选", "VIP": "VIP"
+    "EPIC": "史诗", "Assorted": "精选", "VIP": "VIP",
+    /* 合集子标签；Ultimate-VIP(至尊) 展示上归到 VIP，不单列 */
+    "Collection": "合集", "Artist": "艺人", "Label": "厂牌", "SoundEffect": "音效", "Ultimate-VIP": "VIP"
   };
   var TAG_COLOR = {
     "Chinese": "#e2bd7c", "Japanese&Korean": "#e8898f", "Europe&America": "#8f9df5", "HongKong&Taiwan": "#d239d5", "Others": "#9aa7bd",
     "Lossy": "#a2679d", "Lossless": "#0fbf3b", "hi-res": "#f37e12", "dsd": "#0a799e", "itunes": "#6668e5",
     "Movies&TV": "#0088ff", "Animation": "#c22e75", "game": "#1c8897", "Documentary": "#bba1f2", "Stage": "#7e8038",
-    "EPIC": "#9a9023", "Assorted": "#b96313", "VIP": "#499933"
+    "EPIC": "#9a9023", "Assorted": "#b96313", "VIP": "#499933",
+    "Collection": "#c9962f", "Artist": "#7b5cc4", "Label": "#3d8f6b", "SoundEffect": "#b0527a"
   };
   function tlabel(tag) { return TAG_LABEL[tag] || tag; }
 
@@ -869,14 +874,21 @@
     $("modalKicker").textContent = (p.tags || []).map(tlabel).join(" · ") || "ALBUM";
     $("modalCover").innerHTML = coverHtml(p);
     bindCovers($("modalCover"));
-    var artistVal = p.artists && p.artists.length ? p.artists : (p.artist ? [p.artist] : []);
+    /* 艺人优先取详情字段（合集帖列表数据可能为空），再退回列表数据 */
+    var detArtists = (det.artists && det.artists.length) ? det.artists : (det.artist ? [det.artist] : []);
+    var listArtists = (p.artists && p.artists.length) ? p.artists : (p.artist ? [p.artist] : []);
+    var artistVal = detArtists.length ? detArtists : listArtists;
     var genreVal = det.genre || (p.genres || []);
     var rows = [
       ["艺人 Artist", filterLinksHtml("artist", artistVal)],
+      ["译名 Translation", det.translation],
+      ["地区 Region", det.region],
+      ["代表 Representative", det.representative],
       ["作曲 Composer", det.composer],
       ["品牌 Label", filterLinkHtml("label", p.label)],
       ["编号 ID", det.albumId],
       ["类型 Genre", filterLinksHtml("genre", genreVal, /[;；,，/]/)],
+      ["音效 Sound Effect", det.soundEffect],
       ["专辑风格 Style", det.style],
       ["出版 Publisher", det.publisher],
       ["发布 Release", p.release],
