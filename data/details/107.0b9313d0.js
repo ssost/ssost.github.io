@@ -1,0 +1,1 @@
+window.SSOST_DETAIL_ONE={"107":{"fullTitle":"[00092]左宏元《天下一大笑 全部电影原声带插曲》[WAV分轨]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"古月","translation":"","soundEffect":"","region":"","representative":"","artist":"左宏元","artists":["左宏元"],"albumId":"","genre":"","style":"","publisher":"","language":"国语","category":"原声带、影视音乐"}};

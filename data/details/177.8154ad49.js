@@ -1,0 +1,1 @@
+window.SSOST_DETAIL_ONE={"177":{"fullTitle":"[00163]金玥《春秋战国》[HQCD][WAV分轨]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","translation":"","soundEffect":"","region":"","representative":"","artist":"金玥","artists":["金玥"],"albumId":"","genre":"","style":"","publisher":"","language":"纯音乐","category":"合集、杂锦"}};

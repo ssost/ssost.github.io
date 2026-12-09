@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"384":{"fullTitle":"[00369]朱芸编《破·地狱 电影原声大碟》The Last Dance(The Original Soundtrack)[24-192 FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 家庭","style":"电影原声 Film Score","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

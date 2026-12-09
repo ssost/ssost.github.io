@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"319":{"fullTitle":"[00305]Hans Zimmer《功夫熊猫4》Kung Fu Panda 4(Original Motion Picture Soundtrack)[24-48 FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":["…Baby One More Time"],"composer":"","albumId":"","genre":"喜剧 / 动作 / 动画 / 奇幻 / 冒险","style":"","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

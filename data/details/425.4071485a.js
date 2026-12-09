@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"425":{"fullTitle":"[00406]原声带《雪之本境 解境篇 游戏音乐集 Original Soundtrack》[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"游戏 / 文字冒险","style":"","publisher":"","language":"国语/纯音乐","category":"原声带、游戏音乐"}};

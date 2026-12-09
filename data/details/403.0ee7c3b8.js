@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"403":{"fullTitle":"[00386]周志华《Asia 亚洲》[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"制作音乐Production Music","style":"","publisher":"","language":"纯音乐","category":"录音室专辑"}};

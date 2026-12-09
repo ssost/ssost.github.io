@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"946":{"fullTitle":"[T0168]Programme Music(PM019) - Midas Touch - Medium-Rare(1977)[24-44 FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"Various Composers","albumId":"PM 019","genre":"爵士Jazz;放克Funk;灵魂Soul","style":"","publisher":"Programme Music","language":"","category":""}};

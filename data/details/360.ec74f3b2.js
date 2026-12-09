@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"360":{"fullTitle":"[00345]冰雪奇缘 Frozen 合集（多版本：原声+配乐）[WAV+FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"","style":"","publisher":"","language":"","category":""}};

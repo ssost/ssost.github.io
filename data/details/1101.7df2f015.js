@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"1101":{"fullTitle":"[00819]高铭《镇魂街原声音乐1》(Rakshasa Street)[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 动作 / 动画","style":"","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"402":{"fullTitle":"[00385]Whitney Houston《保镖》The Bodyguard(Original Motion Picture Soundtrack)(Japan)[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 动作 / 爱情 / 惊悚 / 音乐","style":"","publisher":"","language":"英语","category":"原声带、影视音乐"}};

@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"537":{"fullTitle":"[00486]周杰伦《霍元甲》[台版首创][WAV]","tracks":"01 霍元甲\n02 献世（Live）","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"8/28768/01652/7","genre":"剧情 / 动作 / 传记","style":"","publisher":"","language":"","category":"EP、单曲"}};

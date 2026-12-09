@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"1095":{"fullTitle":"[00813]周思贤《风云 电视配乐原声带》The Storm Riders(Original Motion Picture Score)[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"动作 / 奇幻 / 武侠","style":"","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

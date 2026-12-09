@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"215":{"fullTitle":"[00201]Atticus Ross《艾利之书》The Book of Eli(Original Motion Picture Soundtrack)[24Bit 96Hz FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 动作 / 冒险","style":"","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

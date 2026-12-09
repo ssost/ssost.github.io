@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"401":{"fullTitle":"[00384]Gabriel Yared《天使之城 电影原声》City Of Angels(Music From The Motion Picture)[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 爱情 / 奇幻","style":"","publisher":"","language":"英语","category":"原声带、影视音乐"}};

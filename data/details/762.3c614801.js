@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"762":{"fullTitle":"[00636]阿鲲《解密 电视原声带》[24-192 FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 悬疑","style":"原声 Soundtrack, 电视原声 Television Music","publisher":"","language":"国语 / 纯音乐","category":"原声带、影视音乐"}};

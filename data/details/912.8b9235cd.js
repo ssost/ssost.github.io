@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"912":{"fullTitle":"[00734]高梨康治《一骑当千》(一騎当千Great Guardiansオリジナルサウンドトラック)[WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"喜剧 / 动作 / 动画 / 惊悚 / 奇幻 / 冒险","style":"","publisher":"","language":"纯音乐","category":"原声带、影视音乐"}};

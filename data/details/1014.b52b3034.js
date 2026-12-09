@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"1014":{"fullTitle":"[00786]伍佰&China Blue《圣石传说 电影原声带》Legend of the Sacred Stone(Movie OST)[台湾首版][WAV]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"动作 / 家庭 / 奇幻 / 冒险","style":"","publisher":"","language":"闽南语/纯音乐","category":"原声带、影视音乐"}};

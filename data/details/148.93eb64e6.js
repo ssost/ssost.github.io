@@ -1,0 +1,1 @@
+window.SSOST_DETAIL_ONE={"148":{"fullTitle":"[00134]华语群星《又见橘花香 电视原声带》[WAV分轨]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","translation":"","soundEffect":"","region":"","representative":"","artist":"华语群星","artists":["华语群星"],"albumId":"","genre":"爱情","style":"","publisher":"","language":"国语","category":"原声带、影视音乐"}};

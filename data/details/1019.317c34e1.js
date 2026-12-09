@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"1019":{"fullTitle":"[00791]Soundtrack《成名在望 Almost Famous》[24bit 96kHz Vinyl Rip]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 音乐","style":"原声 Soundtrack","publisher":"","language":"英语","category":"原声带、影视音乐"}};

@@ -1,1 +1,0 @@
-window.SSOST_DETAIL_ONE={"479":{"fullTitle":"[00448]韩红《满江红 电影原声音乐》Full River Red Soundtrack[24-192FLAC]","tracks":"","drive":{"link":"","vip":1,"tipLink":"https://ssost.freeflarum.com/"},"singers":[],"composer":"","albumId":"","genre":"剧情 / 喜剧 / 悬疑 / 古装","style":"电影原声 Film Score","publisher":"","language":"国语/纯音乐","category":"原声带、影视音乐"}};
