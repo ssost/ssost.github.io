@@ -567,6 +567,11 @@ body.is-loading .genre-grid { opacity: .3; }
 .meta-sep { color: var(--muted); margin: 0 4px; }
 .track-line { padding: 3px 0; border-bottom: 1px solid var(--line); }
 .track-line:last-child { border-bottom: 0; }
+/* 曲目超出上限时的提示行：弱化为辅助文字，与曲目行区分 */
+.track-more {
+  padding: 7px 0 2px; margin-top: 2px; text-align: center;
+  font-size: 11px; color: var(--muted); font-style: italic;
+}
 /* 多专辑分段标记（CD 1 / CD 2）：作为小标题，区别于具体曲目行 */
 .track-disc {
   margin: 10px 0 4px; padding: 2px 0 3px;
@@ -586,8 +591,18 @@ body.is-loading .genre-grid { opacity: .3; }
 }
 .modal-summary {
   font-size: 12px; line-height: 1.95; color: var(--text-2); margin: 0 0 20px;
-  max-height: 170px; overflow: auto; padding-right: 6px;
+  max-height: 170px; overflow-y: auto; overflow-x: hidden; padding-right: 10px;
+  scrollbar-width: thin;                 /* Firefox：细滚动条 */
+  scrollbar-color: rgba(255,255,255,.14) transparent;
 }
+/* 曲目列表滚动条：细、半透明、默认融入背景，悬停才略微显现 */
+.modal-summary::-webkit-scrollbar { width: 4px; }
+.modal-summary::-webkit-scrollbar-track { background: transparent; }
+.modal-summary::-webkit-scrollbar-thumb {
+  background: rgba(255,255,255,.12); border-radius: 4px;
+}
+.modal-summary:hover::-webkit-scrollbar-thumb { background: rgba(255,255,255,.28); }
+.modal-summary::-webkit-scrollbar-thumb:hover { background: rgba(255,255,255,.42); }
 .modal-loading { display: inline-flex; align-items: center; gap: 9px; color: var(--muted); }
 .modal-spinner {
   display: inline-block; width: 13px; height: 13px; flex: 0 0 13px;

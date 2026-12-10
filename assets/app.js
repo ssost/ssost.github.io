@@ -117,7 +117,7 @@
     });
   };
 
-  var SKIP_ARTIST = /^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtrack|Various Artists|群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$/i;
+  var SKIP_ARTIST = /^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtracks?|Various Artists|群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$/i;
   /* 合集类标签：专辑已内联在 site.js，筛选时无需下载专辑分片 */
   var SPARSE_TAGS = ["Collection", "Artist", "Label", "SoundEffect"];
 
@@ -943,11 +943,40 @@
        多专辑（CD 1 / CD 2）标记行单独渲染成分段标题，曲目分行列出。 */
     var tracks = det.tracks || "";
     if (tracks) {
-      $("modalSummary").innerHTML = tracks.split("\n").map(function (line) {
+      var lines = tracks.split("\n");
+      /* 前端兜底截断：老数据未在抓取端按 66 首截断时，这里补齐。
+         幂等：已含「另有 N 首」提示或曲目不超上限时不重复处理。 */
+      var TRACK_MAX = 66;
+      var isDiscLine = function (s) { return /^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s); };
+      var isHintLine = function (s) { return /^…\s*另有\s*\d+\s*首/.test(s); };
+      var realCount = 0, hasHint = false;
+      lines.forEach(function (l) {
+        var s = l.trim();
+        if (!s || isDiscLine(s)) return;
+        if (isHintLine(s)) { hasHint = true; return; }
+        realCount++;
+      });
+      if (realCount > TRACK_MAX && !hasHint) {
+        var kept = [], n = 0;
+        lines.forEach(function (l) {
+          var s = l.trim();
+          if (!s) return;
+          if (isDiscLine(s)) { kept.push(l); return; }
+          if (++n > TRACK_MAX) return;
+          kept.push(l);
+        });
+        kept.push("… 另有 " + (realCount - TRACK_MAX) + " 首，前往原贴查看");
+        lines = kept;
+      }
+      $("modalSummary").innerHTML = lines.map(function (line) {
         var s = line.trim();
         if (!s) return "";
-        if (/^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s)) {
+        if (isDiscLine(s)) {
           return '<div class="track-disc">' + esc(s) + "</div>";
+        }
+        /* 曲目截断提示：渲染成独立提示行，而不是看起来像第 67 首曲目 */
+        if (isHintLine(s)) {
+          return '<div class="track-more">' + esc(s) + "</div>";
         }
         return '<div class="track-line">' + esc(line) + "</div>";
       }).join("");

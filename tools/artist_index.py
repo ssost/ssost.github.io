@@ -45,7 +45,7 @@ GENERIC_ARTIST_MAP = {
     "原声带": "华语群星",
     "华语原声带": "华语群星",
     "中国原声带": "华语群星",
-    "Various Artists": "华语群星",
+    # Various Artists 保留原文，不改写为「华语群星」（用户要求：Various Artists 就是 Various Artists）
     "群星": "华语群星",
     "韩国原声带": "韩国群星",
     "日韩原声带": "韩国群星",

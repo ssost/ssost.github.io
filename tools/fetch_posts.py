@@ -209,15 +209,15 @@ def parse_tracks(text: str) -> str:
             out.append(s)
     # 瘦身：去时长括号、压空格、限制行数，控制 details.js 体积
     # CD 分段标记不计入曲目条数上限，否则多 CD 合辑会被过早截断
-    MAX_TRACKS = 100
+    MAX_TRACKS = 66
     kept: list[str] = []
     track_count = 0
     for line in out:
         is_disc = bool(re.match(r"(?i)^(?:CD|Disc|DISC)\s*[0-9１-９]{1,2}\b", line))
         if not is_disc:
-            if track_count >= MAX_TRACKS:
+            track_count += 1              # 始终统计真实曲目总数，用于生成「另有 N 首」提示
+            if track_count > MAX_TRACKS:  # 超出上限的曲目不再渲染，但计数继续
                 continue
-            track_count += 1
         kept.append(line)
     slim = []
     for line in kept:
@@ -226,7 +226,7 @@ def parse_tracks(text: str) -> str:
         if line:
             slim.append(line)
     if track_count > MAX_TRACKS:
-        slim.append(f"… 另有 {track_count - MAX_TRACKS} 首，详见原帖")
+        slim.append(f"… 另有 {track_count - MAX_TRACKS} 首，前往原贴查看")
     return "\n".join(slim)
 
 

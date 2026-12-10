@@ -20,8 +20,10 @@ from pathlib import Path
 BASE = "https://ssost.freeflarum.com"
 
 # 与前端一致：这些泛化名不进入艺人索引
+# Soundtracks（复数）同为标题里的泛化写法，与 Soundtrack 一并跳过，
+# 避免出现「索引有 1 张、点进新碟却为空」的无效入口（真实艺人已在 posts 中单列）。
 SKIP_ARTIST_RE = re.compile(
-    r"^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtrack|Various Artists|"
+    r"^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtracks?|Various Artists|"
     r"群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$",
     re.I,
 )
