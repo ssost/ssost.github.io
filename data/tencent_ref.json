@@ -18720,6 +18720,77 @@
    },
    "sheet": "原声音乐"
   },
+  "01072": {
+   "title": "[01072]陈国樑《延禧攻略 影视剧原声配乐》Story of Yanxi Palace (Original Motion Picture Soundtrack)[24-192 FLAC]",
+   "artist": "陈国樑",
+   "album": "延禧攻略 影视剧原声配乐",
+   "english": "Story of Yanxi Palace (Original Motion Picture Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01073": {
+   "title": "[01073]Peyman Yazdanian《家在水草丰茂的地方 纪念版电影原声大碟》Where is My Home (Original Motion Picture Soundtrack)[24-192 FLAC]",
+   "artist": "Peyman Yazdanian",
+   "album": "家在水草丰茂的地方 纪念版电影原声大碟",
+   "english": "Where is My Home (Original Motion Picture Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2017",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01074": {
+   "title": "[01074]John Barry《东游记》High Road to China (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "John Barry",
+   "album": "东游记",
+   "english": "High Road to China (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "1983",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914786922-b184ad?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914786922-b184ad?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01075": {
+   "title": "[01075]潘小舟《如懿传 电视剧原声带》Ruyi's Royal Love in the Palace (Original Motion Picture Soundtrack)[24-48 FLAC]",
+   "artist": "潘小舟",
+   "album": "如懿传 电视剧原声带",
+   "english": "Ruyi's Royal Love in the Palace (Original Motion Picture Soundtrack)",
+   "format": "24-48 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -24673,7 +24744,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1071,
+  "原声音乐": 1075,
   "史诗音乐": 300,
   "艺人合集": 7
  }
