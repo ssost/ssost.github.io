@@ -18791,6 +18791,92 @@
    },
    "sheet": "原声音乐"
   },
+  "01076": {
+   "title": "[01076]彭飞《机器之血 电影原声带》(Bleeding Steel Original Soundtrack)[FLAC]",
+   "artist": "彭飞",
+   "album": "机器之血 电影原声带",
+   "english": "(Bleeding Steel Original Soundtrack)",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914787671-42d79b?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914787671-42d79b?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01077": {
+   "title": "[01077]原声带《武动乾坤 OST原声大碟》[FLAC]",
+   "artist": "原声带",
+   "album": "武动乾坤 OST原声大碟",
+   "english": "",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914788306-d2e519?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914788306-d2e519?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01078": {
+   "title": "[01078]韩国原声带《武法律师 무법 변호사 OST》Lawless Lawyer (Original Television Soundtrack)[FLAC]",
+   "artist": "韩国原声带",
+   "album": "武法律师 무법 변호사 OST",
+   "english": "Lawless Lawyer (Original Television Soundtrack)",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914788967-f7a2b3?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914788967-f7a2b3?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01079": {
+   "title": "[01079]罗威《等着我 配乐原声带》[24-192 FLAC]",
+   "artist": "罗威",
+   "album": "等着我 配乐原声带",
+   "english": "",
+   "format": "24-192 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01080": {
+   "title": "[01080]麦振鸿《天乩之白蛇传说-麦振鸿原创音乐作品2018》[FLAC]",
+   "artist": "麦振鸿",
+   "album": "天乩之白蛇传说-麦振鸿原创音乐作品2018",
+   "english": "",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914791784-f87fa1?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914791784-f87fa1?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -24744,7 +24830,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1075,
+  "原声音乐": 1080,
   "史诗音乐": 300,
   "艺人合集": 7
  }
