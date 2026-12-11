@@ -18877,6 +18877,92 @@
    },
    "sheet": "原声音乐"
   },
+  "01081": {
+   "title": "[01081]原声带《监狱犬计划 电影原声带》Hello My Dog (Original Motion Picture Soundtrack)[24-192 FLAC]",
+   "artist": "原声带",
+   "album": "监狱犬计划 电影原声带",
+   "english": "Hello My Dog (Original Motion Picture Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01082": {
+   "title": "[01082]Albert Chang《吉屋》Buyer Beware (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "Albert Chang",
+   "album": "吉屋",
+   "english": "Buyer Beware (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914795072-61c780?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914795072-61c780?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01083": {
+   "title": "[01083]H. Scott Salinas《龙之诞生》Birth of the Dragon (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "H. Scott Salinas",
+   "album": "龙之诞生",
+   "english": "Birth of the Dragon (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "2017",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914795281-dddc91?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914795281-dddc91?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01084": {
+   "title": "[01084]Philip Glass《动物之爱 Animals in Love》[FLAC]",
+   "artist": "Philip Glass",
+   "album": "动物之爱 Animals in Love",
+   "english": "",
+   "format": "FLAC",
+   "year": "2008",
+   "genre": [
+    "纪录"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914795272-3d2936?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914795272-3d2936?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01085": {
+   "title": "[01085]Stephen Rippy《帝国时代3》Age of Empire III (Original Game Soundtrack)[FLAC]",
+   "artist": "Stephen Rippy",
+   "album": "帝国时代3",
+   "english": "Age of Empire III (Original Game Soundtrack)",
+   "format": "FLAC",
+   "year": "2005",
+   "genre": [
+    "游戏"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914795619-577ddd?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914795619-577ddd?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -24830,7 +24916,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1080,
+  "原声音乐": 1085,
   "史诗音乐": 300,
   "艺人合集": 7
  }
