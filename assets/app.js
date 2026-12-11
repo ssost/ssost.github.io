@@ -712,8 +712,9 @@
   }
 
   /* 封面加载失败三级回退：jsDelivr 主节点 → gcore 备用节点 → GitHub 原图 → 文字占位。
-     每一级都是不同域名，天然绕过失败缓存，无需时间戳。 */
-  function coverRetry(img) {
+     每一级都是不同域名，天然绕过失败缓存，无需时间戳。
+     onFinalFail：可选，三级都失败时的自定义收尾（首页悬浮图用，默认走占位逻辑）。 */
+  function coverRetry(img, onFinalFail) {
     var level = parseInt(img.getAttribute("data-cdn-level") || "0", 10) || 0;
     var origin = img.getAttribute("data-origin") || "";
     var rel = origin.replace(/^\.?\//, "");
@@ -727,6 +728,7 @@
       img.src = origin;                 /* 回退到 GitHub Pages 同域原图 */
       return;
     }
+    if (typeof onFinalFail === "function") { onFinalFail(img); return; }
     img.style.display = "none";
     var fb = img.nextElementSibling;
     if (fb && fb.classList.contains("cover-fallback")) fb.style.display = "grid";
@@ -1237,14 +1239,20 @@
     Array.prototype.forEach.call($("heroStats").querySelectorAll("strong"), function (el, i) { el.textContent = values[i]; });
     var withCover = posts.filter(function (p) { return p.cover; });
     if (withCover.length) {
+      var origin = withCover[0].cover;
       var img = $("floatingCoverImg");
+      img.setAttribute("data-origin", origin);
       img.onload = function () {
         img.hidden = false;
         var fallback = $("floatingCover").querySelector(".cover-fallback");
         if (fallback) fallback.style.display = "none";
       };
-      img.onerror = function () { img.hidden = true; };
-      img.src = withCover[0].cover;
+      /* 首页悬浮封面也走 CDN + 三级回退，与卡片封面一致；
+         三级都失败则隐藏图片，露出原本就显示着的文字占位。 */
+      img.onerror = function () {
+        coverRetry(img, function (el) { el.hidden = true; });
+      };
+      img.src = cdnCover(origin);
     }
   }
 
