@@ -1015,9 +1015,10 @@ def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit:
 
                 with Image.open(io.BytesIO(data)) as im:
                     rgb = im.convert("RGB")
-                    rgb.thumbnail((420, 420))
+                    # 列表卡片约222px、弹窗约290px，240px 足够清晰且体积减半
+                    rgb.thumbnail((240, 240))
                     buf = io.BytesIO()
-                    rgb.save(buf, "JPEG", quality=78, optimize=True, progressive=True)
+                    rgb.save(buf, "JPEG", quality=80, optimize=True, progressive=True)
                     dest.write_bytes(buf.getvalue())
             except Exception:  # noqa: BLE001
                 if dest.exists():
