@@ -70,12 +70,6 @@ main, .topbar, .footer { position: relative; z-index: 1; }
   border-bottom: 1px solid var(--line);
 }
 .logo { display: inline-flex; align-items: center; gap: 11px; }
-.logo-mark {
-  width: 32px; height: 32px; display: grid; place-items: center;
-  border-radius: 10px; font-size: 17px; color: #0a0c12;
-  background: linear-gradient(135deg, var(--gold), var(--gold-2));
-  box-shadow: 0 6px 18px rgba(226, 189, 124, .22);
-}
 .logo-img { width: 36px; height: 36px; object-fit: contain; border-radius: 9px; background: #fff; }
 .logo-text { font-weight: 750; font-size: 16px; letter-spacing: .12em; line-height: 1; }
 .logo-text small { display: block; font-size: 9px; font-weight: 500; letter-spacing: .24em; color: var(--muted); margin-top: 5px; }
@@ -320,29 +314,6 @@ html[data-theme="light"] .vinyl {
 .chip-card .chip-name { display: block; font-size: 12px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .chip-card .chip-num { display: block; font-size: 10px; color: var(--muted); margin-top: 4px; }
 
-.format-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(156px, 1fr)); gap: 12px; }
-/* 类型 · 瀑布流 */
-.genre-grid { column-count: 4; column-gap: 14px; }
-.genre-grid .format-card {
-  break-inside: avoid; -webkit-column-break-inside: avoid;
-  margin: 0 0 14px; display: inline-block; width: 100%;
-}
-.subhead { display: flex; align-items: baseline; gap: 12px; margin: 0 0 14px; }
-.subhead.sub { margin-top: 38px; }
-.subhead h3 { margin: 0; font-size: 14px; font-weight: 680; }
-.subhead span { font-size: 11px; color: var(--muted); }
-.format-card {
-  background: var(--surface); border: 1px solid var(--line); border-radius: 14px;
-  padding: 18px 16px; text-align: left; color: var(--text); transition: .2s;
-}
-.format-card:hover, .format-card.active { border-color: var(--gold); transform: translateY(-3px); }
-.format-card.active { background: var(--gold-soft); }
-.format-card strong { display: block; font-size: 16px; font-weight: 700; color: var(--gold); letter-spacing: -.01em; }
-.format-card span { display: block; font-size: 10px; color: var(--muted); margin-top: 8px; }
-.format-bar { height: 3px; border-radius: 3px; background: var(--line); margin-top: 12px; overflow: hidden; }
-.format-bar i { display: block; height: 100%; background: var(--gold); border-radius: 3px; }
-.hint-pill { font-size: 11px; color: var(--muted); border: 1px solid var(--line); border-radius: 999px; padding: 7px 14px; }
-
 /* 目录 */
 /* 格式下拉：页面内展开的浮层，手机端不再弹系统选择器 */
 .select-wrap { position: relative; display: inline-block; }
@@ -487,8 +458,7 @@ body.is-loading .topbar::after {
 }
 body.is-loading .artist-grid,
 body.is-loading .album-grid,
-body.is-loading .chip-grid,
-body.is-loading .genre-grid { opacity: .3; }
+body.is-loading .chip-grid { opacity: .3; }
 @keyframes ssost-loading { 0% { transform: translateX(-55%); } 100% { transform: translateX(55%); } }
 .foot-brand { display: flex; align-items: center; justify-content: center; gap: 9px; font-size: 13px; font-weight: 700; letter-spacing: .08em; }
 .foot-logo { width: 34px; height: 34px; border-radius: 8px; }
@@ -589,10 +559,6 @@ body.is-loading .genre-grid { opacity: .3; }
   border: 1px solid var(--line); border-radius: 999px;
   background: var(--surface-2); font-size: 11px; line-height: 1.7;
 }
-.genre-chip {
-  display: inline-block; margin: 0 6px 6px 0; padding: 3px 10px; border-radius: 999px;
-  border: 1px solid var(--line); background: var(--surface-2); color: var(--text-2); font-size: 11px;
-}
 .modal-summary {
   font-size: 12px; line-height: 1.95; color: var(--text-2); margin: 0 0 20px;
   max-height: 170px; overflow-y: auto; overflow-x: hidden; padding-right: 10px;
@@ -681,7 +647,6 @@ body.is-loading .genre-grid { opacity: .3; }
   .letters { justify-content: flex-start; }
   .filters { align-items: flex-start; }
   .filter-row { justify-content: flex-start; }
-  .genre-grid { column-count: 3; }
   .modal-grid { grid-template-columns: minmax(0, 1fr); }
   .modal-cover { max-width: 240px; margin: 0 auto; }
 }
@@ -755,7 +720,6 @@ body.is-loading .genre-grid { opacity: .3; }
   .hero-search { flex-wrap: wrap; border-radius: 16px; padding: 10px; }
   .hero-search input { width: 100%; flex-basis: 100%; }
   .hero-search button { width: 100%; }
-  .genre-grid { column-count: 2; }
   .catalog-table .col-link { display: none; }
   .footer { padding: 26px 18px 30px; }
   .foot-links { gap: 10px; }

@@ -34,6 +34,9 @@
   var detailsFailed = false;
   var detailsCallbacks = [];
   var modalToken = 0;
+  /* 弹窗打开期间暂停背景封面懒加载：封面图与详情分片同域，
+     背景几十张图会把详情分片挤到连接队尾，导致曲目一直转圈。 */
+  var modalOpen = false;
 
   function flushDetailFileCallbacks() {
     var queue = detailFileCallbacks;
@@ -136,13 +139,6 @@
     "EPIC": "史诗", "Assorted": "精选", "VIP": "VIP",
     /* 合集子标签；Ultimate-VIP(至尊) 展示上归到 VIP，不单列 */
     "Collection": "合集", "Artist": "艺人", "Label": "厂牌", "SoundEffect": "音效", "Ultimate-VIP": "VIP"
-  };
-  var TAG_COLOR = {
-    "Chinese": "#e2bd7c", "Japanese&Korean": "#e8898f", "Europe&America": "#8f9df5", "HongKong&Taiwan": "#d239d5", "Others": "#9aa7bd",
-    "Lossy": "#a2679d", "Lossless": "#0fbf3b", "hi-res": "#f37e12", "dsd": "#0a799e", "itunes": "#6668e5",
-    "Movies&TV": "#0088ff", "Animation": "#c22e75", "game": "#1c8897", "Documentary": "#bba1f2", "Stage": "#7e8038",
-    "EPIC": "#9a9023", "Assorted": "#b96313", "VIP": "#499933",
-    "Collection": "#c9962f", "Artist": "#7b5cc4", "Label": "#3d8f6b", "SoundEffect": "#b0527a"
   };
   function tlabel(tag) { return TAG_LABEL[tag] || tag; }
 
@@ -683,6 +679,9 @@
       entries.forEach(function (e) {
         if (!e.isIntersecting) return;
         var img = e.target;
+        /* 弹窗打开时：先不发起背景封面的请求，把连接让给详情分片。
+           保留观察（不 unobserve），关闭弹窗后会重新触发加载。 */
+        if (modalOpen && !img.closest("#detailModal")) return;
         var src = img.getAttribute("data-src");
         if (src) { img.src = src; img.removeAttribute("data-src"); }
         coverObserver.unobserve(img);
@@ -805,6 +804,9 @@
     /* 每次打开递增令牌：详情异步到达时只渲染最后一次点击的专辑 */
     var token = ++modalToken;
     lastFocused = document.activeElement;
+    /* 打开弹窗即冻结背景封面加载：封面与详情分片同域，若此时仍在拉几十张图，
+       详情分片会被挤到连接队尾，曲目迟迟出不来。关闭后由 resumePausedCovers 恢复。 */
+    modalOpen = true;
     /* 先用专辑基础数据渲染骨架（封面 / 艺人 / 厂牌 / 格式 / 类型等），
        避免详情未到时弹窗一片空白；详情字段随后异步补齐。 */
     renderModalSkeleton(p);
@@ -1023,10 +1025,25 @@
     /* 弹窗是否显示由 openModal 决定；这里不再强制打开，
        避免详情异步到达时把已被用户关闭的弹窗重新弹出 */
   }
+  /* 关闭弹窗后，把打开期间被暂停的背景封面（视口附近的）恢复加载。
+     视口外的仍交给 IntersectionObserver，滚到时按需加载。 */
+  function resumePausedCovers() {
+    var vh = window.innerHeight || document.documentElement.clientHeight;
+    Array.prototype.forEach.call(document.querySelectorAll("img[data-src]"), function (img) {
+      if (img.closest("#detailModal")) return;
+      var r = img.getBoundingClientRect();
+      if (r.bottom < -400 || r.top > vh + 400) return;
+      var src = img.getAttribute("data-src");
+      if (src) { img.src = src; img.removeAttribute("data-src"); }
+      if (coverObserver) coverObserver.unobserve(img);
+    });
+  }
   function closeModal() {
     modalToken++;
     $("detailModal").hidden = true;
     document.body.style.overflow = "";
+    modalOpen = false;
+    resumePausedCovers();
     if (lastFocused && typeof lastFocused.focus === "function") {
       try { lastFocused.focus(); } catch (e) {}
       lastFocused = null;
