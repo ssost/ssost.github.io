@@ -204,7 +204,19 @@
   function initialLimit(key) {
     return isMobile() ? MOBILE_ROWS * MOBILE_COLS : (BASE_LIMIT[key] || 24);
   }
+  /* 读取专辑网格当前实际列数（auto-fill 会随窗口宽度变化）。
+     grid-template-columns 的计算值是若干像素宽，用空格分隔，个数即列数。 */
+  function albumCols() {
+    var grid = $("albumGrid");
+    if (!grid || !window.getComputedStyle) return 4;
+    var cols = window.getComputedStyle(grid).gridTemplateColumns || "";
+    var n = cols.trim() ? cols.trim().split(/\s+/).length : 0;
+    return n > 0 ? n : 4;
+  }
   function stepLimit(key) {
+    /* 新碟「加载更多」每次只加 2 行：手机 2 列→4 张，电脑按当前列数×2。
+       其余列表保持原步长不变。 */
+    if (key === "album") return isMobile() ? MOBILE_COLS * 2 : albumCols() * 2;
     return isMobile() ? MOBILE_COLS * 2 : (key === "artist" ? 96 : 48);
   }
   function resetLimit(key) {
