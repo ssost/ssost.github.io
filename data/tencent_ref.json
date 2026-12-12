@@ -18963,6 +18963,94 @@
    },
    "sheet": "原声音乐"
   },
+  "01086": {
+   "title": "[01086]陈光荣《武侠 电影原声带》Dragon (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "陈光荣",
+   "album": "武侠 电影原声带",
+   "english": "Dragon (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "2013",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01087": {
+   "title": "[01087]原声带《投名状 电影原声大碟》The Warlords (Original Soundtrack)[FLAC]",
+   "artist": "原声带",
+   "album": "投名状 电影原声大碟",
+   "english": "The Warlords (Original Soundtrack)",
+   "format": "FLAC",
+   "year": "2008",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01088": {
+   "title": "[01088]徐嘉良《百万新娘之爱无悔 电视原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "百万新娘之爱无悔 电视原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2013",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914796821-a590eb?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914796821-a590eb?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01089": {
+   "title": "[01089]徐嘉良《春天后母心 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "春天后母心 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "1998",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914796880-8a202b?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914796880-8a202b?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01090": {
+   "title": "[01090]徐嘉良《大导归来 电影原声音乐》Master Returns (Original Motion Picture Soundtrack)[24-192 FLAC]",
+   "artist": "徐嘉良",
+   "album": "大导归来 电影原声音乐",
+   "english": "Master Returns (Original Motion Picture Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -24916,7 +25004,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1085,
+  "原声音乐": 1090,
   "史诗音乐": 300,
   "艺人合集": 7
  }
