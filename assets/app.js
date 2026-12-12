@@ -978,7 +978,10 @@
       /* 前端兜底截断：老数据未在抓取端按 66 首截断时，这里补齐。
          幂等：已含「另有 N 首」提示或曲目不超上限时不重复处理。 */
       var TRACK_MAX = 66;
-      var isDiscLine = function (s) { return /^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s); };
+      var isDiscLine = function (s) {
+        return /^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s)
+          || /^[\u4e00-\u9fff]{2,10}[0-9]{1,2}$/.test(s); // 中文名+数字分段标题，如「春天后母心2」
+      };
       var isHintLine = function (s) { return /^…\s*另有\s*\d+\s*首/.test(s); };
       var realCount = 0, hasHint = false;
       lines.forEach(function (l) {
