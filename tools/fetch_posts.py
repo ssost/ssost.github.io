@@ -207,13 +207,46 @@ def parse_tracks(text: str) -> str:
     for s in lines:
         if not out or s != out[-1]:
             out.append(s)
+    # 「中文名+数字」分段标记（如「春天后母心2」「春天后母心3」）：
+    # 作者习惯在上一张 CD 最后一首曲名后标注下一张的名字与编号。
+    # 方案A 收紧：标记行的下一行必须是「序号重置为 01」的曲目行，才认定为分段；
+    # 且同名需出现≥2个不同编号。配乐专辑「悬疑气氛1/2」后不接 01.，不会被误伤。
+    tail_re = re.compile(r"^(.*\S)\s+([\u4e00-\u9fff]{2,10})([0-9]{1,2})\s*$")
+    reset_re = re.compile(r"^0?1\s*[.、]\s*\S")          # 下一行序号重置为 01/1
+    name_nums: dict[str, set[int]] = {}
+    disc_idx: dict[str, set[int]] = {}
+    for i, s in enumerate(out):
+        m = tail_re.match(s)
+        if not m:
+            continue
+        if i + 1 >= len(out) or not reset_re.match(out[i + 1]):
+            continue                                      # 下一行非 01. 重置 → 普通曲名，不认
+        name_nums.setdefault(m.group(2), set()).add(int(m.group(3)))
+        disc_idx.setdefault(m.group(2), set()).add(i)
+    disc_names = {n for n, nums in name_nums.items() if len(nums) >= 2}
+    if disc_names:
+        idx_set = set()
+        for n in disc_names:
+            idx_set |= disc_idx[n]
+        rebuilt: list[str] = []
+        for i, s in enumerate(out):
+            m = tail_re.match(s) if i in idx_set else None
+            if m and m.group(2) in disc_names:
+                rebuilt.append(m.group(1).rstrip())       # 曲名去掉末尾的分段标记
+                rebuilt.append(m.group(2) + m.group(3))   # 标记提成独立分段标题行
+            else:
+                rebuilt.append(s)
+        # 最小编号为 2 时，在开头补「名称1」作为第一段标题
+        leaders = [n + "1" for n in disc_names if min(name_nums[n]) == 2]
+        out = leaders + rebuilt
     # 瘦身：去时长括号、压空格、限制行数，控制 details.js 体积
     # CD 分段标记不计入曲目条数上限，否则多 CD 合辑会被过早截断
     MAX_TRACKS = 66
     kept: list[str] = []
     track_count = 0
     for line in out:
-        is_disc = bool(re.match(r"(?i)^(?:CD|Disc|DISC)\s*[0-9１-９]{1,2}\b", line))
+        is_disc = bool(re.match(r"(?i)^(?:CD|Disc|DISC)\s*[0-9１-９]{1,2}\b", line)) or bool(
+            re.match(r"^[\u4e00-\u9fff]{2,10}[0-9]{1,2}$", line))
         if not is_disc:
             track_count += 1              # 始终统计真实曲目总数，用于生成「另有 N 首」提示
             if track_count > MAX_TRACKS:  # 超出上限的曲目不再渲染，但计数继续
@@ -489,8 +522,8 @@ def parse_post_fields(text: str, title: str) -> dict:
     # 厂牌/音效：厂牌兼容品牌/唱片公司等多种中文写法；音效取「音效 Sound Effect」
     label_raw = (pick_field(text, "厂牌", "Label") or pick_field(text, "品牌", "Label")
                  or pick(text, "唱片公司", "发行公司", "出版公司"))
-    # 厂牌可能多家并列（如「㈜블렌딩, ㈜싱크팝」），按 , / ; 拆成多值
-    label_list = split_multi(label_raw, r"[,，/;；]")
+    # 厂牌多值拆分：按 & / ; 拆（不再拆逗号——英文名里的 Co., Ltd. 会被误拆成两家）
+    label_list = split_multi(label_raw, r"[&/;；]")
     sound_raw = pick_field(text, "音效", r"Sound\s*Effect")
     # 合集帖简介上方的展示字段：地区 / 代表，与艺人/译名/类型同样有无空格都识别
     region_raw = pick_field(text, "地区", "Region") or pick(text, "地区Region", "地区")
