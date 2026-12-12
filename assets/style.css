@@ -748,4 +748,14 @@ body.is-loading .chip-grid { opacity: .3; }
   .cta { padding: 9px 13px; }
   .cta-full { display: none; }
   .cta-mini { display: inline; }
+  /* 手机端弹窗：关闭按钮固定在屏幕右上角，不随卡片内容滚动。
+     卡片是 max-height:88vh 的可滚动容器，原来的 absolute 按钮会跟着内容滚出视口，
+     导致滑到底部后找不到 ×；fixed 定位让它始终可见，随手可关。 */
+  .modal-card .modal-close {
+    position: fixed; right: 28px; top: max(16px, env(safe-area-inset-top));
+    width: 36px; height: 36px; font-size: 22px; z-index: 110;
+    background: var(--bg-2); box-shadow: 0 4px 14px rgba(0,0,0,.45);
+  }
+  /* 给卡片底部留白，避免最后的链接/免责声明顶到屏幕边缘 */
+  .modal-card { padding-bottom: 46px; }
 }
