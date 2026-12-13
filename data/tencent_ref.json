@@ -19051,6 +19051,91 @@
    },
    "sheet": "原声音乐"
   },
+  "01091": {
+   "title": "[01091]徐嘉良《第一桶金 电视剧原声带》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "第一桶金 电视剧原声带",
+   "english": "",
+   "format": "FLAC",
+   "year": "2017",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "text": ""
+   },
+   "sheet": "原声音乐"
+  },
+  "01092": {
+   "title": "[01092]徐嘉良《烽火孤儿 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "烽火孤儿 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2007",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "text": ""
+   },
+   "sheet": "原声音乐"
+  },
+  "01093": {
+   "title": "[01093]徐嘉良《后代 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "后代 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2005",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "text": ""
+   },
+   "sheet": "原声音乐"
+  },
+  "01094": {
+   "title": "[01094]徐嘉良《加油！晓惠  电视原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "加油！晓惠  电视原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2007",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "text": ""
+   },
+   "sheet": "原声音乐"
+  },
+  "01095": {
+   "title": "[01095]徐嘉良《家仇 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "家仇 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2010",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "text": ""
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25004,7 +25089,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1090,
+  "原声音乐": 1095,
   "史诗音乐": 300,
   "艺人合集": 7
  }
