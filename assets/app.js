@@ -695,7 +695,7 @@
            保留观察（不 unobserve），关闭弹窗后会重新触发加载。 */
         if (modalOpen && !img.closest("#detailModal")) return;
         var src = img.getAttribute("data-src");
-        if (src) { img.src = src; img.removeAttribute("data-src"); }
+        if (src) { img.src = src; img.removeAttribute("data-src"); armCoverWatchdog(img); }
         coverObserver.unobserve(img);
       });
     }, { rootMargin: "400px 0px" });
@@ -714,18 +714,40 @@
   /* 封面加载失败三级回退：jsDelivr 主节点 → gcore 备用节点 → GitHub 原图 → 文字占位。
      每一级都是不同域名，天然绕过失败缓存，无需时间戳。
      onFinalFail：可选，三级都失败时的自定义收尾（首页悬浮图用，默认走占位逻辑）。 */
+  /* 封面加载看门狗：请求挂起(pending)时既不 load 也不 error，
+     而三级回退只挂在 onerror 上，于是图片会永久停在灰块。
+     给每次 src 赋值挂一个超时定时器，超时仍未完成则主动推进回退。
+     正常 load 时立即清除定时器，不干扰成功加载。 */
+  var COVER_TIMEOUT_MS = 8000;
+  function clearCoverWatchdog(img) {
+    if (img._coverTimer) { clearTimeout(img._coverTimer); img._coverTimer = null; }
+  }
+  function armCoverWatchdog(img) {
+    clearCoverWatchdog(img);
+    if (!img._wdLoadBound) {
+      img.addEventListener("load", function () { clearCoverWatchdog(img); });  /* 闭包捕获 img：直接传函数会收到 Event 对象 */
+      img._wdLoadBound = true;
+    }
+    img._coverTimer = setTimeout(function () {
+      img._coverTimer = null;
+      if (!img.complete || img.naturalWidth === 0) coverRetry(img);  /* 挂起 → 主动推进下一级 */
+    }, COVER_TIMEOUT_MS);
+  }
   function coverRetry(img, onFinalFail) {
+    clearCoverWatchdog(img);
     var level = parseInt(img.getAttribute("data-cdn-level") || "0", 10) || 0;
     var origin = img.getAttribute("data-origin") || "";
     var rel = origin.replace(/^\.?\//, "");
     if (level === 0 && origin) {
       img.setAttribute("data-cdn-level", "1");
       img.src = COVER_CDN_ALT + rel;
+      armCoverWatchdog(img);
       return;
     }
     if (level === 1 && origin) {
       img.setAttribute("data-cdn-level", "2");
       img.src = origin;                 /* 回退到 GitHub Pages 同域原图 */
+      armCoverWatchdog(img);
       return;
     }
     if (typeof onFinalFail === "function") { onFinalFail(img); return; }
@@ -757,6 +779,7 @@
       Array.prototype.forEach.call(imgs, function (img) {
         img.src = img.getAttribute("data-src");
         img.removeAttribute("data-src");
+        armCoverWatchdog(img);
       });
       return;
     }
@@ -1066,7 +1089,7 @@
       var r = img.getBoundingClientRect();
       if (r.bottom < -400 || r.top > vh + 400) return;
       var src = img.getAttribute("data-src");
-      if (src) { img.src = src; img.removeAttribute("data-src"); }
+      if (src) { img.src = src; img.removeAttribute("data-src"); armCoverWatchdog(img); }
       if (coverObserver) coverObserver.unobserve(img);
     });
   }
@@ -1256,6 +1279,7 @@
         coverRetry(img, function (el) { el.hidden = true; });
       };
       img.src = cdnCover(origin);
+      armCoverWatchdog(img);   /* 挂起时靠超时回退，避免悬浮封面卡成空白 */
     }
   }
 
