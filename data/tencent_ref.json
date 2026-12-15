@@ -19136,6 +19136,92 @@
    },
    "sheet": "原声音乐"
   },
+  "01096": {
+   "title": "[01096]徐嘉良《美梦成真 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "美梦成真 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2003",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914798917-fbeaf5?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914798917-fbeaf5?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01097": {
+   "title": "[01097]徐嘉良《男人的歌》[24-192 FLAC]",
+   "artist": "徐嘉良",
+   "album": "男人的歌",
+   "english": "",
+   "format": "24-192 FLAC",
+   "year": "2004",
+   "genre": [
+    "精选"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01098": {
+   "title": "[01098]徐嘉良《抢滩大上海 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "抢滩大上海 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2005",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914799337-ac4cc1?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914799337-ac4cc1?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01099": {
+   "title": "[01099]徐嘉良《情锁 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "情锁 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2007",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914800028-1aba85?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914800028-1aba85?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01100": {
+   "title": "[01100]徐嘉良《让爱化作珍珠雨 电视剧原声专辑》[FLAC]",
+   "artist": "徐嘉良",
+   "album": "让爱化作珍珠雨 电视剧原声专辑",
+   "english": "",
+   "format": "FLAC",
+   "year": "2007",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569914800835-582f72?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569914800835-582f72?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25058,9 +25144,9 @@
    "sheet": "史诗音乐"
   },
   "T0300": {
-   "title": "[T0300]Amadea Premium(AMPP003) - Primordial：Brutal, Savage & Fierce Trailer Cues(2024)[24-48 WAV]",
+   "title": "[T0300]Amadea Premium(AMPP003) - Primordial(2024)[24-48 WAV]",
    "artist": "Amadea Premium(AMPP003)",
-   "album": "Primordial：Brutal, Savage & Fierce Trailer Cues(2024)",
+   "album": "Primordial(2024)",
    "english": "",
    "format": "24-48 WAV",
    "year": "2024",
@@ -25073,7 +25159,7 @@
     "声音设计 Sound Design",
     "混合 Hybrid"
    ],
-   "label": "",
+   "label": "Amadea Premium",
    "drive": {
     "link": "",
     "vip": 1,
@@ -25089,7 +25175,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1095,
+  "原声音乐": 1100,
   "史诗音乐": 300,
   "艺人合集": 7
  }
