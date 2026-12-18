@@ -39,6 +39,13 @@ if _T2S_PATH.exists():
 INVISIBLE_RE = re.compile(r"[\u200b-\u200f\u202a-\u202e\ufeff]")
 # 结尾的括号别名，如 '下村阳子（Yoko Shimomura）'
 ALIAS_RE = re.compile(r"\s*[（(]\s*([^（()（）]{1,48})\s*[)）]\s*$")
+# 编号/型号型括号，如 'End of Silence(EOS-DB010)' 里的 EOS-DB010。
+# 这类是厂牌/唱片编号标注，不是艺人别名，不能参与「带别名优先」的规范名挑选，
+# 否则会把同名艺人的其他帖子一起污染成带编号的写法（T0294 事件）。
+# 判定：至少含一个数字，且只由字母/数字/连字符/下划线/斜杠组成（无空格、无中日韩文字）。
+CODE_ALIAS_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9\-_/]*$")
+def is_code_alias(alias: str) -> bool:
+    return bool(CODE_ALIAS_RE.match(alias or "")) and any(ch.isdigit() for ch in alias)
 
 # 泛化艺人名 → 规范群星名称（目录艺人列显示用）
 GENERIC_ARTIST_MAP = {
@@ -91,6 +98,8 @@ def split_alias(name: str) -> tuple[str, str]:
     alias = m.group(1).strip()
     if not base:
         return s, ""
+    if is_code_alias(alias):
+        return s, ""   # 编号标注不算别名，整名保留，避免污染同名艺人
     return base, alias
 
 
