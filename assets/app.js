@@ -789,31 +789,74 @@
     var tags = (p.tags || []).map(tlabel);
     return tags.length ? tags.join(" · ") : "OST";
   }
-  function renderAlbums() {
+  function albumCardHtml(p) {
+    var badge = albumBadge(p);
+    return '<article class="album-card" data-id="' + esc(p.id) + '">' +
+      '<div class="album-cover">' + coverHtml(p) + '<span class="album-badge" title="' + esc(badge) + '">' + esc(badge) + "</span></div>" +
+      '<div class="album-body"><div class="album-title">' + esc(p.title) + "</div>" +
+      '<div class="album-artist">' + esc(p.artist || "原声带") + "</div>" +
+      '<div class="album-meta"><span>' + esc(p.year || p.release || "—") + "</span><span>" + esc(labelListOf(p).join(" / ") || "—") + "</span></div></div></article>";
+  }
+  /* append=true：只在网格末尾追加新卡片，不重建已加载的卡片。
+     手机端点「加载更多」时，上方封面已加载完成；若整块 innerHTML 重建，
+     所有 <img> 会被销毁重建、重新走懒加载，表现为「封面刷新一次全没了」。
+     增量追加保留已有 img 节点，只给新增卡片绑定事件与懒加载。 */
+  function bindAlbumCards(cards) {
+    Array.prototype.forEach.call(cards, function (card) {
+      card.addEventListener("click", function () { openModal(card.getAttribute("data-id")); });
+    });
+  }
+  /* 只观察给定卡片里的 data-src 图片；已有的已加载图片不动，避免重复请求 */
+  function observeCardCovers(cards) {
+    Array.prototype.forEach.call(cards, function (card) {
+      Array.prototype.forEach.call(card.querySelectorAll("img[data-src]"), function (img) {
+        if (coverObserver) coverObserver.observe(img);
+        else {
+          /* 无 IntersectionObserver 时直接兜底加载 */
+          img.src = img.getAttribute("data-src");
+          img.removeAttribute("data-src");
+          armCoverWatchdog(img);
+        }
+      });
+    });
+  }
+  function renderAlbums(append) {
     var list = filteredPosts();
     /* 顶部搜索命中多张时，直接在新碟栏里全部列出，不用再点「加载更多」 */
     if (state.albumQuery && list.length > state.albumLimit) state.albumLimit = list.length;
+    var grid = $("albumGrid");
     var shown = list.slice(0, state.albumLimit);
     if (!shown.length) {
       var pending = albumChunk < albumChunksTotal || albumsLoading;
-      $("albumGrid").innerHTML = pending
+      grid.innerHTML = pending
         ? '<div class="album-empty">正在载入专辑列表…</div>'
         : '<div class="album-empty">当前条件下没有专辑，试试清除筛选</div>';
       $("albumMore").hidden = !pending;
       return;
     }
-    $("albumGrid").innerHTML = shown.map(function (p) {
-      var badge = albumBadge(p);
-      return '<article class="album-card" data-id="' + esc(p.id) + '">' +
-        '<div class="album-cover">' + coverHtml(p) + '<span class="album-badge" title="' + esc(badge) + '">' + esc(badge) + "</span></div>" +
-        '<div class="album-body"><div class="album-title">' + esc(p.title) + "</div>" +
-        '<div class="album-artist">' + esc(p.artist || "原声带") + "</div>" +
-        '<div class="album-meta"><span>' + esc(p.year || p.release || "—") + "</span><span>" + esc(labelListOf(p).join(" / ") || "—") + "</span></div></div></article>";
-    }).join("");
-    Array.prototype.forEach.call($("albumGrid").querySelectorAll(".album-card"), function (card) {
-      card.addEventListener("click", function () { openModal(card.getAttribute("data-id")); });
-    });
-    bindCovers($("albumGrid"));
+    if (append && grid.querySelector(".album-card")) {
+      /* 追加模式：仅渲染本次新增的尾部卡片，保留上方已加载封面 */
+      var existing = grid.querySelectorAll(".album-card");
+      var oldCount = existing.length;
+      if (oldCount < shown.length) {
+        var added = shown.slice(oldCount);
+        var frag = document.createDocumentFragment();
+        added.forEach(function (p) {
+          var wrap = document.createElement("div");
+          wrap.innerHTML = albumCardHtml(p);
+          while (wrap.firstChild) frag.appendChild(wrap.firstChild);
+        });
+        grid.appendChild(frag);
+        var newCards = Array.prototype.slice.call(grid.querySelectorAll(".album-card"), oldCount);
+        bindAlbumCards(newCards);
+        observeCardCovers(newCards);
+      }
+    } else {
+      /* 全量重建：筛选 / 搜索 / 首屏等场景 */
+      grid.innerHTML = shown.map(albumCardHtml).join("");
+      bindAlbumCards(grid.querySelectorAll(".album-card"));
+      bindCovers(grid);   /* 统一重绑封面懒加载（内部会先 unobserve 旧节点） */
+    }
     var hasMore = list.length > state.albumLimit || albumChunk < albumChunksTotal;
     $("albumMore").hidden = !hasMore;
     $("albumMore").innerHTML = "加载更多专辑（还有 " + Math.max(0, list.length - state.albumLimit) + " 张） <span aria-hidden=\"true\">↓</span>";
@@ -1364,10 +1407,10 @@
         $("albumMore").textContent = "正在载入…";
         loadNextAlbumChunk(function () {
           $("albumMore").disabled = false;
-          renderAlbums();
+          renderAlbums(true);   /* 增量追加：保留已加载封面，不整块重建 */
         });
       } else {
-        renderAlbums();
+        renderAlbums(true);
       }
     });
     $("catalogSearch").addEventListener("input", function () { state.catalogQuery = this.value.trim(); state.catalogPage = 1; renderCatalog(); });
