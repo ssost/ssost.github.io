@@ -735,8 +735,17 @@
   }
   function coverRetry(img, onFinalFail) {
     clearCoverWatchdog(img);
-    var level = parseInt(img.getAttribute("data-cdn-level") || "0", 10) || 0;
     var origin = img.getAttribute("data-origin") || "";
+    /* 外链封面（如网易云直链）：CDN 三级回退只对站内相对路径有效，
+       对绝对地址会拼出 .../https://... 的错地址。直接走占位即可。 */
+    if (/^https?:\/\//i.test(origin)) {
+      if (typeof onFinalFail === "function") { onFinalFail(img); return; }
+      img.style.display = "none";
+      var fbExt = img.nextElementSibling;
+      if (fbExt && fbExt.classList.contains("cover-fallback")) fbExt.style.display = "grid";
+      return;
+    }
+    var level = parseInt(img.getAttribute("data-cdn-level") || "0", 10) || 0;
     var rel = origin.replace(/^\.?\//, "");
     if (level === 0 && origin) {
       img.setAttribute("data-cdn-level", "1");
