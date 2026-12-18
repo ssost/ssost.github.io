@@ -46,6 +46,9 @@ GENERIC_ARTIST_MAP = {
     "华语原声带": "华语群星",
     "中国原声带": "华语群星",
     # Various Artists 保留原文，不改写为「华语群星」（用户要求：Various Artists 就是 Various Artists）
+    # Soundtrack / Soundtracks 是泛化的「原声带」标注，统一归档到 Various Artists
+    "Soundtrack": "Various Artists",
+    "Soundtracks": "Various Artists",
     "群星": "华语群星",
     "韩国原声带": "韩国群星",
     "日韩原声带": "韩国群星",
@@ -108,17 +111,24 @@ def artist_group_key(name: str) -> str:
 
 
 def build_artist_canonical(names) -> dict[str, str]:
-    """把繁简 / 带别名的同名艺人合并，保留「艺人名（别名）」写法。"""
-    groups: dict[str, list[str]] = {}
+    """把繁简 / 带别名的同名艺人合并，保留「艺人名（别名）」写法。
+
+    分组前先过 clean_artist_name，使泛化写法（如 Soundtrack→Various Artists）
+    在归并阶段就统一；映射的 key 仍是原始写法，便于回写 posts/catalog。
+    """
+    cleaned: dict[str, str] = {}
     for n in names:
         if not n:
             continue
-        groups.setdefault(artist_group_key(n), []).append(n)
+        cleaned[n] = clean_artist_name(n)
+    groups: dict[str, list[str]] = {}
+    for raw, c in cleaned.items():
+        groups.setdefault(artist_group_key(c), []).append(raw)
     mapping: dict[str, str] = {}
     for variants in groups.values():
-        with_alias = [v for v in variants if split_alias(v)[1]]
+        with_alias = [v for v in variants if split_alias(cleaned[v])[1]]
         pick = min(with_alias, key=len) if with_alias else min(variants, key=len)
-        display = canonical_artist(pick)
+        display = canonical_artist(cleaned[pick])
         for v in variants:
             mapping[v] = display
 

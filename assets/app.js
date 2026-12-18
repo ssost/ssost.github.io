@@ -120,7 +120,7 @@
     });
   };
 
-  var SKIP_ARTIST = /^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtracks?|Various Artists|群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$/i;
+  var SKIP_ARTIST = /^(原声带|韩国原声带|华语原声带|日本原声带|欧美原声带|原声音乐|Soundtracks?|群星|华语群星|韩国群星|日本群星|欧美群星|电视剧原声带|电影原声带|电视原声|电影原声)$/i;
   /* 合集类标签：专辑已内联在 site.js，筛选时无需下载专辑分片 */
   var SPARSE_TAGS = ["Collection", "Artist", "Label", "SoundEffect"];
 
