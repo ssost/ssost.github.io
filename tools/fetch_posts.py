@@ -1026,6 +1026,12 @@ def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit:
         url = post.get("coverSource", "")
         if not url.startswith("http"):
             return
+        # 网易云图片直链：实测无防盗链且带一年强缓存，直接用原地址加载更快，
+        # 也不占仓库体积。跳过下载/压缩/本地存储。其余图床仍走原方案。
+        # 注意放在本地文件复用判断之前，让已有本地封面的老帖下次也能切换。
+        if re.search(r"music\.126\.net", url, re.I):
+            post["cover"] = url
+            return
         dest = cover_dir / f"{post['id']}.jpg"
         if dest.exists() and dest.stat().st_size > 1000:
             post["cover"] = f"assets/covers/{dest.name}"
