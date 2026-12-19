@@ -17,7 +17,7 @@
     return true;
   });
   var catalog = window.SSOST_CATALOG || [];
-  var catalogLoaded = !!(DATA.catalog && DATA.catalog.length);
+  var catalogLoaded = catalog.length > 0;
   var albumChunk = 1;          /* 已加载的专辑分片数 */
   var albumChunksTotal = (DATA.meta && DATA.meta.albumChunks) || 1;
   var albumsLoading = false;
@@ -1545,12 +1545,17 @@
     }, 180);
   });
 
-  window.SSOST_ON_CATALOG = function (items) {
-    catalog = items || [];
+  function onCatalogReady(items) {
+    catalog = items || window.SSOST_CATALOG || [];
     catalogLoaded = catalog.length > 0;
     buildFormats();
     renderCatalog();
-  };
+  }
+  window.SSOST_ON_CATALOG = onCatalogReady;
+  /* 竞态兜底：目录脚本可能早于本文件执行（空闲回调先触发），
+     那时回调还没挂上，数据已经到 window 上却没人渲染。
+     这里发现数据已在就补一次，避免目录永远停在“加载中…”。 */
+  if (catalog.length > 0) onCatalogReady(catalog);
 
   function boot() {
     initTheme();
