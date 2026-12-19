@@ -167,60 +167,113 @@ def parse_tracks(text: str) -> str:
         is_catalogue = bool(m)
     if not m:
         return ""
-    lines = []
+    raw_lines = [x.strip() for x in m.group(1).split("\n")]
+    MARK = "\x01"   # 内部标记分段标题行，输出前剥离
+
+    def next_idx(i: int) -> int:
+        while i < len(raw_lines):
+            if raw_lines[i]:
+                return i
+            i += 1
+        return -1
+
+    track_re = re.compile(r"^(?:\d{1,3}\s*(?:[.、\-－]\s*)?\S|\d{4}\s*[-－—.、]\s*\S)")
+    double_re = re.compile(r"^(\d{1,2})\.(\d{1,3})[.、]\s*(.+)$")
+    cd_re = re.compile(r"(?i)^(CD|Disc|DISC)\s*([0-9１-９]{1,2})\b\s*$")
+    cn_disc_re = re.compile(r"^[\u4e00-\u9fff]{2,12}[0-9]{1,2}$")
+    reset_re = re.compile(r"^(?:0?1[.、]\s*|0?1\s+)\S")   # 下一行序号重置为 01 / 1
+
+    def header_indices(i: int) -> list[int]:
+        """返回 i 起始的独立分段标题行号（0/1/2 行）；按原贴文字保留。"""
+        s = raw_lines[i]
+        if track_re.match(s) or double_re.match(s):
+            return []
+        if is_catalogue and re.match(r"^\[[^\]]{1,12}\]\s*\S", s):
+            return []
+        j = next_idx(i + 1)
+        if j < 0:
+            return []
+        if reset_re.match(raw_lines[j]):
+            return [i]
+        # 两行标题（中/英/任意文字均可）：第二行不是曲目，再下一行才是曲目 1
+        if not track_re.match(raw_lines[j]) and not double_re.match(raw_lines[j]):
+            k = next_idx(j + 1)
+            if k >= 0 and reset_re.match(raw_lines[k]):
+                return [i, j]
+        return []
+
+    lines: list[str] = []
     cur_disc = ""
-    for line in m.group(1).split("\n"):
-        s = line.strip()
+    i = 0
+    while i < len(raw_lines):
+        s = raw_lines[i]
         if not s:
+            i += 1
             continue
-        # 多专辑标记：独立成行的 'CD 1' / 'Disc 2'，保留下来用于分段显示
-        dm = re.match(r"(?i)^(CD|Disc|DISC)\s*([0-9１-９]{1,2})\b\s*$", s)
+
+        # 分段标题按位置识别：原贴一行就一行、两行就两行，原样保留
+        hdr = header_indices(i)
+        if hdr:
+            for k in hdr:
+                lines.append(MARK + raw_lines[k])
+            i = hdr[-1] + 1
+            continue
+
+        # 独立成行的 CD 1 / Disc 2：原样保留，不再强制改成 'CD 1'
+        dm = cd_re.match(s)
         if dm:
             cur_disc = f"CD {dm.group(2)}"
-            lines.append(cur_disc)
+            lines.append(MARK + s)
+            i += 1
             continue
+
         # 双层序号 '1.01. 曲名'（CD 1 曲目 01）→ 拆成 CD 标记 + 单层曲目号
-        dm = re.match(r"^(\d{1,2})\.(\d{1,3})[.、]\s*(.+)$", s)
+        dm = double_re.match(s)
         if dm:
             disc = f"CD {dm.group(1)}"
             if disc != cur_disc:
                 cur_disc = disc
-                lines.append(disc)
+                lines.append(MARK + disc)
             lines.append(f"{dm.group(2)}. {dm.group(3)}")
+            i += 1
             continue
+
         # 普通曲目 1. xxx；合集目录 1992-xxx / 2000-xxx（四位年份开头）
-        if re.match(r"^(?:\d{1,3}\s*(?:[.、\-－]\s*)?\S|\d{4}\s*[-－—.、]\s*\S)", s):
+        if track_re.match(s):
             lines.append(s)
         # 合集目录条目：[编号]专辑名，如 [00345]Various Artists《冰雪奇缘...》
-        # 只在目录段识别，避免把正文里的普通 [标签] 行当成条目
         elif is_catalogue and re.match(r"^\[[^\]]{1,12}\]\s*\S", s):
             lines.append(s)
         # 合集目录条目：纯文字专辑名，如 00287「Nodame Cantabile La Folle Journee Selection」
-        # 目录段里一行通常就是一张专辑，独立成条；排除脚本/广告尾巴
         elif is_catalogue and len(s) >= 4 and not re.search(
                 r"(登录|登录后|版权|免责|http|www\.|function|hljs|window|currentScript|\{|\}|^\s*$)", s):
             lines.append(s)
-        elif lines and not re.search(r"(登录|登录后|版权|免责|http|www\.)", s):
+        # 兜底：连续标题 / 末尾截断的「中文名+数字」，同样原样独立成行
+        elif cn_disc_re.match(s):
+            lines.append(MARK + s)
+        elif lines and not lines[-1].startswith(MARK) and not re.search(r"(登录|登录后|版权|免责|http|www\.)", s):
             if len(s) < 120 and not s.startswith("[") and not s.startswith("{") and "function" not in s:
                 lines[-1] += " " + s
-    out = []
+        i += 1
+
+    out: list[str] = []
     for s in lines:
         if not out or s != out[-1]:
             out.append(s)
-    # 「中文名+数字」分段标记（如「春天后母心2」「春天后母心3」）：
-    # 作者习惯在上一张 CD 最后一首曲名后标注下一张的名字与编号。
-    # 方案A 收紧：标记行的下一行必须是「序号重置为 01」的曲目行，才认定为分段；
-    # 且同名需出现≥2个不同编号。配乐专辑「悬疑气氛1/2」后不接 01.，不会被误伤。
+
+    # 兜底：作者把下一张标题直接贴在上一首曲目末尾的情况（如「20. 曲名 春天后母心2」）
     tail_re = re.compile(r"^(.*\S)\s+([\u4e00-\u9fff]{2,10})([0-9]{1,2})\s*$")
-    reset_re = re.compile(r"^0?1\s*[.、]\s*\S")          # 下一行序号重置为 01/1
     name_nums: dict[str, set[int]] = {}
     disc_idx: dict[str, set[int]] = {}
     for i, s in enumerate(out):
+        if s.startswith(MARK):
+            continue
         m = tail_re.match(s)
         if not m:
             continue
-        if i + 1 >= len(out) or not reset_re.match(out[i + 1]):
-            continue                                      # 下一行非 01. 重置 → 普通曲名，不认
+        nxt = out[i + 1] if i + 1 < len(out) else ""
+        if nxt.startswith(MARK) or not reset_re.match(nxt):
+            continue
         name_nums.setdefault(m.group(2), set()).add(int(m.group(3)))
         disc_idx.setdefault(m.group(2), set()).add(i)
     disc_names = {n for n, nums in name_nums.items() if len(nums) >= 2}
@@ -230,14 +283,23 @@ def parse_tracks(text: str) -> str:
             idx_set |= disc_idx[n]
         rebuilt: list[str] = []
         for i, s in enumerate(out):
+            if s.startswith(MARK):
+                rebuilt.append(s)
+                continue
             m = tail_re.match(s) if i in idx_set else None
             if m and m.group(2) in disc_names:
-                rebuilt.append(m.group(1).rstrip())       # 曲名去掉末尾的分段标记
-                rebuilt.append(m.group(2) + m.group(3))   # 标记提成独立分段标题行
+                rebuilt.append(MARK + m.group(1).rstrip())       # 曲名去掉末尾的分段标记
+                rebuilt.append(MARK + m.group(2) + m.group(3))   # 标记提成独立分段标题行
             else:
                 rebuilt.append(s)
-        # 最小编号为 2 时，在开头补「名称1」作为第一段标题
-        leaders = [n + "1" for n in disc_names if min(name_nums[n]) == 2]
+        # 最小编号为 2 时，在开头补「名称1」；已存在完整标题（含前缀）则不重复补
+        plain = [x[1:] if x.startswith(MARK) else x for x in rebuilt]
+        leaders: list[str] = []
+        for n in disc_names:
+            if min(name_nums[n]) == 2:
+                leader = n + "1"
+                if leader not in plain and not any(leader in x for x in plain):
+                    leaders.append(MARK + leader)
         out = leaders + rebuilt
     # 瘦身：去时长括号、压空格、限制行数，控制 details.js 体积
     # CD 分段标记不计入曲目条数上限，否则多 CD 合辑会被过早截断
@@ -245,13 +307,13 @@ def parse_tracks(text: str) -> str:
     kept: list[str] = []
     track_count = 0
     for line in out:
-        is_disc = bool(re.match(r"(?i)^(?:CD|Disc|DISC)\s*[0-9１-９]{1,2}\b", line)) or bool(
-            re.match(r"^[\u4e00-\u9fff]{2,10}[0-9]{1,2}$", line))
+        is_disc = line.startswith(MARK)
+        plain = line[1:] if is_disc else line
         if not is_disc:
             track_count += 1              # 始终统计真实曲目总数，用于生成「另有 N 首」提示
             if track_count > MAX_TRACKS:  # 超出上限的曲目不再渲染，但计数继续
                 continue
-        kept.append(line)
+        kept.append(plain)
     slim = []
     for line in kept:
         line = re.sub(r"[\(\[（]\s*\d{1,2}:\d{2}(?::\d{2})?\s*[\)\]）]", "", line)
