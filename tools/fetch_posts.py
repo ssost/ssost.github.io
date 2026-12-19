@@ -523,7 +523,9 @@ def parse_post_fields(text: str, title: str) -> dict:
     label_raw = (pick_field(text, "厂牌", "Label") or pick_field(text, "品牌", "Label")
                  or pick(text, "唱片公司", "发行公司", "出版公司"))
     # 厂牌多值拆分：按 & / ; 拆（不再拆逗号——英文名里的 Co., Ltd. 会被误拆成两家）
-    label_list = split_multi(label_raw, r"[&/;；]")
+    # & 多为公司名的一部分（CJ E&M、Music&New、A&M 等），不当作厂牌分隔符，
+    # 否则 CJ E&M 会被拆成 ['CJ E','M']。真多厂牌仍用 / ; ； 分隔。
+    label_list = split_multi(label_raw, r"[/;；]")
     sound_raw = pick_field(text, "音效", r"Sound\s*Effect")
     # 合集帖简介上方的展示字段：地区 / 代表，与艺人/译名/类型同样有无空格都识别
     region_raw = pick_field(text, "地区", "Region") or pick(text, "地区Region", "地区")
