@@ -242,7 +242,8 @@ def _split_dot(chunk: str) -> list[str]:
 
 
 def split_artists(value: str) -> list[str]:
-    """拆分多艺人字段：/ ; & | 、 , . 均视为分隔符（数字间的逗号除外）。"""
+    """拆分多艺人字段：/ ; & | 、 , 均视为分隔符（数字间的逗号除外）。
+    不再按 '.' 拆分：艺名里的点多为缩写（J. / V.）或编号，拆开反而误伤。"""
     if not value:
         return []
     seen: set[str] = set()
@@ -253,11 +254,10 @@ def split_artists(value: str) -> list[str]:
         if not chunk:
             continue
         for amp in _split_amp(chunk):
-            for piece in _split_dot(amp):
-                name = clean_artist_name(piece)
-                if not name or len(name) < 2:
-                    continue
-                if name not in seen:
-                    seen.add(name)
-                    result.append(name)
+            name = clean_artist_name(amp)
+            if not name or len(name) < 2:
+                continue
+            if name not in seen:
+                seen.add(name)
+                result.append(name)
     return result
