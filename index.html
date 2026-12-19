@@ -258,6 +258,7 @@
   else setTimeout(prefetchDetailIndex, 1500);
 
   var catalogRequested = false;
+  var catalogRetries = 0;
   function loadCatalog() {
     if (catalogRequested) return;
     catalogRequested = true;
@@ -266,7 +267,18 @@
     s.onload = function () {
       if (window.SSOST_ON_CATALOG) window.SSOST_ON_CATALOG(window.SSOST_CATALOG || []);
     };
-    s.onerror = function () { console.warn("目录数据加载失败，目录栏目暂不可用"); };
+    s.onerror = function () {
+      s.onload = s.onerror = null;
+      if (s.parentNode) s.parentNode.removeChild(s);
+      if (catalogRetries < 3) {
+        catalogRetries++;
+        catalogRequested = false;
+        /* 指数退避：500 / 1000 / 1500ms，避免弱网下连续重试占满连接 */
+        setTimeout(loadCatalog, 500 * catalogRetries);
+      } else {
+        console.warn("目录数据加载失败（已重试 3 次），目录栏目暂不可用");
+      }
+    };
     document.head.appendChild(s);
   }
   function nearCatalog() {
@@ -281,6 +293,15 @@
       loadCatalog();
     }
   }
+  /* 带 #catalog 直达时不等空闲回调和观察器，立刻取目录数据；
+     之后点导航改 hash 也走同一入口，loadCatalog 自带去重。 */
+  function loadCatalogIfHash() {
+    var h;
+    try { h = decodeURIComponent(location.hash.replace(/^#/, "")); } catch (e) { h = ""; }
+    if (h === "catalog" || /(^|&)catalog($|&|=)/.test(h)) loadCatalog();
+  }
+  loadCatalogIfHash();
+  window.addEventListener("hashchange", loadCatalogIfHash);
   if ("requestIdleCallback" in window) requestIdleCallback(nearCatalog, { timeout: 2500 });
   else setTimeout(nearCatalog, 1200);
   /* 兜底延后到 10 秒：目录 348KB 不再和首次筛选/首次打开详情抢带宽。
