@@ -16,11 +16,10 @@ import argparse
 import io
 import json
 import sys
-from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_posts import BASE, UA, download_covers  # noqa: E402
+from fetch_posts import download_covers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 
@@ -77,7 +76,12 @@ def main() -> int:
         recompress(cover_dir)
 
     # 同步 cover 字段
+    # 网易云直链直接用原地址，不覆盖成本地路径（与 fetch_posts.py 的分流一致）
     for p in posts:
+        source = p.get("coverSource", "") or ""
+        if "music.126.net" in source.lower():
+            p["cover"] = source
+            continue
         dest = cover_dir / f"{p['id']}.jpg"
         p["cover"] = f"assets/covers/{dest.name}" if dest.exists() and dest.stat().st_size > 1000 else ""
 

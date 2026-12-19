@@ -156,17 +156,6 @@ def clean_artist_name(name: str) -> str:
     return GENERIC_ARTIST_MAP.get(s, s)
 
 
-def is_cjk_char(ch: str) -> bool:
-    cp = ord(ch)
-    return (
-        0x4E00 <= cp <= 0x9FFF
-        or 0x3400 <= cp <= 0x4DBF
-        or 0xF900 <= cp <= 0xFAFF
-        or 0x3040 <= cp <= 0x30FF  # 日文假名
-        or 0xAC00 <= cp <= 0xD7AF  # 韩文
-    )
-
-
 def _first_letter(text: str) -> str:
     s = clean_artist_name(text)
     if not s:
@@ -209,36 +198,6 @@ def _split_amp(chunk: str) -> list[str]:
         return [chunk.strip()]
     parts = [p.strip() for p in re.split(r"\s*&\s*", chunk) if p.strip()]
     return parts or [chunk.strip()]
-
-
-def _split_dot(chunk: str) -> list[str]:
-    """按 '.' 拆分：避开 'J. Richard' 这类首字母缩写。"""
-    if "." not in chunk:
-        return [chunk.strip()]
-    out: list[str] = []
-    buf = ""
-    i = 0
-    while i < len(chunk):
-        ch = chunk[i]
-        if ch == ".":
-            token = buf.rstrip().split(" ")[-1] if buf.strip() else ""
-            # 单字母缩写（'J.' / 'V.'）不拆
-            if len(token) == 1 and token.isalpha():
-                buf += ch
-                i += 1
-                continue
-            left = buf.strip()
-            right = chunk[i + 1:]
-            if left and right.strip():
-                out.append(left)
-                buf = right
-                i = len(chunk)
-                continue
-        buf += ch
-        i += 1
-    if buf.strip():
-        out.append(buf.strip())
-    return [x for x in out if len(x) >= 2] or [chunk.strip()]
 
 
 def split_artists(value: str) -> list[str]:

@@ -26,11 +26,8 @@ sys.path.insert(0, str(HERE))
 from artist_index import (  # noqa: E402
     artist_letter,
     build_artist_canonical,
-    canonical_artist,
-    split_alias,
 )
 from site_payload import (  # noqa: E402
-    SKIP_ARTIST_RE,
     build_artist_index,
     write_site_files,
 )

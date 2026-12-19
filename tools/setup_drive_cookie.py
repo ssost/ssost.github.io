@@ -33,7 +33,6 @@ import subprocess
 import sys
 import urllib.error
 import urllib.request
-from pathlib import Path
 
 try:
     from nacl.public import PublicKey, SealedBox
