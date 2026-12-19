@@ -1050,37 +1050,71 @@
     var tracks = det.tracks || "";
     if (tracks) {
       var lines = tracks.split("\n");
+      /* 分段标题识别：
+         老数据继续用 CD 1 / 中文名+数字 规则；新数据按位置认——
+         曲目重置行（01. / 1 ）前面的 1~2 行原样保留为标题，
+         兼容原贴一行、两行（任意文字）、CD1、歌曲专辑 / 配乐专辑等写法。 */
+      var resetRe = /^(?:0?1[.、]\s*|0?1\s+)\S/;
+      var numRe = /^\d{1,3}\s*(?:[.、\-－]|\s|$)/;
+      var buildDiscIdx = function () {
+        var idx = Object.create(null);
+        var nextNonEmpty = function (from) {
+          for (var k = from; k < lines.length; k++) {
+            if (lines[k].trim()) return k;
+          }
+          return -1;
+        };
+        for (var i = 0; i < lines.length; i++) {
+          var cur = lines[i].trim();
+          if (!cur || numRe.test(cur)) continue;
+          var j = nextNonEmpty(i + 1);
+          if (j < 0) continue;
+          var nxt = lines[j].trim();
+          if (resetRe.test(nxt)) { idx[i] = 1; continue; }
+          if (!numRe.test(nxt)) {
+            var k = nextNonEmpty(j + 1);
+            if (k >= 0 && resetRe.test(lines[k].trim())) {
+              idx[i] = 1; idx[j] = 1;
+            }
+          }
+        }
+        return idx;
+      };
+      var discIdx = buildDiscIdx();
+      var isDiscLine = function (s, i) {
+        return !!discIdx[i]
+          || /^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s)
+          || /^[\u4e00-\u9fff]{2,10}[0-9]{1,2}$/.test(s)
+          || /^[^\d].*[\u4e00-\u9fff]{2,12}[0-9]{1,2}$/.test(s); // 带前缀的中文标题，如「新洛神 电视剧原声专辑1」
+      };
       /* 前端兜底截断：老数据未在抓取端按 66 首截断时，这里补齐。
          幂等：已含「另有 N 首」提示或曲目不超上限时不重复处理。 */
       var TRACK_MAX = 66;
-      var isDiscLine = function (s) {
-        return /^(CD|Disc|DISC)\s*[0-9１-９]{1,2}\b/i.test(s)
-          || /^[\u4e00-\u9fff]{2,10}[0-9]{1,2}$/.test(s); // 中文名+数字分段标题，如「春天后母心2」
-      };
       var isHintLine = function (s) { return /^…\s*另有\s*\d+\s*首/.test(s); };
       var realCount = 0, hasHint = false;
-      lines.forEach(function (l) {
+      lines.forEach(function (l, i) {
         var s = l.trim();
-        if (!s || isDiscLine(s)) return;
+        if (!s || isDiscLine(s, i)) return;
         if (isHintLine(s)) { hasHint = true; return; }
         realCount++;
       });
       if (realCount > TRACK_MAX && !hasHint) {
         var kept = [], n = 0;
-        lines.forEach(function (l) {
+        lines.forEach(function (l, i) {
           var s = l.trim();
           if (!s) return;
-          if (isDiscLine(s)) { kept.push(l); return; }
+          if (isDiscLine(s, i)) { kept.push(l); return; }
           if (++n > TRACK_MAX) return;
           kept.push(l);
         });
         kept.push("… 另有 " + (realCount - TRACK_MAX) + " 首，前往原贴查看");
         lines = kept;
+        discIdx = buildDiscIdx();   /* 截断后行号变了，重建标题索引 */
       }
-      $("modalSummary").innerHTML = lines.map(function (line) {
+      $("modalSummary").innerHTML = lines.map(function (line, i) {
         var s = line.trim();
         if (!s) return "";
-        if (isDiscLine(s)) {
+        if (isDiscLine(s, i)) {
           return '<div class="track-disc">' + esc(s) + "</div>";
         }
         /* 曲目截断提示：渲染成独立提示行，而不是看起来像第 67 首曲目 */
