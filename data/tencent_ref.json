@@ -19570,6 +19570,95 @@
    },
    "sheet": "原声音乐"
   },
+  "01121": {
+   "title": "[01121]Asaf Sagiv《Drug$ (Original Motion Picture Soundtrack)》[FLAC]",
+   "artist": "Asaf Sagiv",
+   "album": "Drug$ (Original Motion Picture Soundtrack)",
+   "english": "",
+   "format": "FLAC",
+   "year": "2019",
+   "genre": [
+    "纪录"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569921476005-304b7d?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569921476005-304b7d?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01122": {
+   "title": "[01122]Bear McCreary《哥斯拉2：怪兽之王》Godzilla：King Of Monsters (Original Motion Picture Soundtrack)[24-44 FLAC]",
+   "artist": "Bear McCreary",
+   "album": "哥斯拉2：怪兽之王",
+   "english": "Godzilla：King Of Monsters (Original Motion Picture Soundtrack)",
+   "format": "24-44 FLAC",
+   "year": "2019",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01123": {
+   "title": "[01123]Danny Elfman《黑衣人：全球追缉》Men in Black：International (Original Motion Picture Score)[24-96 FLAC]",
+   "artist": "Danny Elfman",
+   "album": "黑衣人：全球追缉",
+   "english": "Men in Black：International (Original Motion Picture Score)",
+   "format": "24-96 FLAC",
+   "year": "2019",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01124": {
+   "title": "[01124]Jang Young-gyu《釜山行 电影原声带》Train To Busan (Seoul Station Original Soundtrack)[FLAC]",
+   "artist": "Jang Young-gyu",
+   "album": "釜山行 电影原声带",
+   "english": "Train To Busan (Seoul Station Original Soundtrack)",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01125": {
+   "title": "[01125]Patrick Jonsson《三伏天》Dog Days (Original Motion Picture Soundtrack)[24-48 FLAC]",
+   "artist": "Patrick Jonsson",
+   "album": "三伏天",
+   "english": "Dog Days (Original Motion Picture Soundtrack)",
+   "format": "24-48 FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25523,7 +25612,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1120,
+  "原声音乐": 1125,
   "史诗音乐": 300,
   "艺人合集": 7
  }
