@@ -21,6 +21,7 @@
   var albumChunk = 1;          /* 已加载的专辑分片数 */
   var albumChunksTotal = (DATA.meta && DATA.meta.albumChunks) || 1;
   var albumsLoading = false;
+  var allChunksLoading = false;   /* 筛选后后台并行补齐全部分片中；此时 posts 只是首屏数据 */
   var ARTIST_LETTERS = DATA.artistLetters || {};
   var LETTER_BY_ARTIST = {};
   (DATA.artists || []).forEach(function (a) { if (a.letter) LETTER_BY_ARTIST[a.name] = a.letter; });
@@ -474,19 +475,18 @@
   }
   function applyAllFilters() {
     writeHash();
-    /* 先用已加载的分片立即渲染，让筛选点击有即时反馈；
-       剩余分片改为后台补齐，完成后再统一重渲染一次。
-       之前是等全部分片加载完才首次渲染，导致首次筛选要等几秒，
-       期间再次点击还会因为 albumsLoading 被跳过渲染，看起来像要点两次。 */
-    renderFilterViews();
     var filtering = state.artist || state.label || state.tags.length || state.genre || state.albumQuery;
     /* 合集类标签的专辑已全部内联在首屏，点它们无需下分片；
        否则筛选会触发 6 片下载，占满连接把随后点开的曲目挤到最后。 */
     var onlySparseTags = state.tags.length && !state.artist && !state.label && !state.genre && !state.albumQuery &&
       state.tags.every(function (t) { return SPARSE_TAGS.indexOf(t) >= 0; });
-    if (filtering && !onlySparseTags && albumChunk < albumChunksTotal && !albumsLoading) {
-      loadAllAlbumChunks(renderFilterViews);
-    }
+    var needBackfill = filtering && !onlySparseTags && albumChunk < albumChunksTotal && !albumsLoading;
+    /* 先标记后台补片，再立即渲染：这样首次渲染就显示「正在载入…」，
+       不会先闪一下按首屏分片算出的错误数字（如「还有 0 张」）。
+       渲染本身仍用已加载分片即时反馈，补齐后再统一重渲染。 */
+    if (needBackfill) allChunksLoading = true;
+    renderFilterViews();
+    if (needBackfill) loadAllAlbumChunks(renderFilterViews);
   }
   /* 并行补齐所有剩余专辑分片：一次并发请求全部，避免串行累加 RTT。
      原实现逐片串行下载（6 片 = 6 次往返），慢网下首次筛选要等几十秒。
@@ -494,6 +494,7 @@
   function loadAllAlbumChunks(cb) {
     if (albumChunk >= albumChunksTotal) { if (cb) cb(); return; }
     albumsLoading = true;
+    allChunksLoading = true;
     var total = albumChunksTotal - albumChunk;
     var done = 0;
     var firstFailed = -1;
@@ -515,6 +516,7 @@
       posts = dedupeAlbums(window.SSOST_ALBUMS || posts);
       albumChunk = firstFailed >= 0 ? firstFailed : albumChunksTotal;  /* 失败留待下次重试 */
       albumsLoading = false;
+      allChunksLoading = false;
       if (cb) cb();
     }
   }
@@ -829,6 +831,29 @@
       });
     });
   }
+  /* 「加载更多」按钮状态：后台补分片期间不显示数字。
+     此时 posts 只含首屏分片，数字会算成 0（如纪录片统计 20 张、首屏只命中 2 张），
+     是错误提示；统一显示载入状态，补齐后由 renderFilterViews 重渲染出正确数字。 */
+  function setAlbumMore(mode, remaining) {
+    var btn = $("albumMore");
+    if (mode === "loading") {
+      btn.hidden = false;
+      btn.disabled = true;
+      btn.innerHTML = "正在载入全部专辑…";
+    } else if (mode === "retry") {
+      /* 分片下载失败：仍有未载入数据，点按钮可重试，不显示误导性的 0 张 */
+      btn.hidden = false;
+      btn.disabled = false;
+      btn.innerHTML = "继续加载专辑（部分分片未载入） <span aria-hidden=\"true\">↓</span>";
+    } else if (mode === "none") {
+      btn.hidden = true;
+      btn.disabled = false;
+    } else {
+      btn.hidden = false;
+      btn.disabled = false;
+      btn.innerHTML = "加载更多专辑（还有 " + Math.max(0, remaining) + " 张） <span aria-hidden=\"true\">↓</span>";
+    }
+  }
   function renderAlbums(append) {
     var list = filteredPosts();
     /* 顶部搜索命中多张时，直接在新碟栏里全部列出，不用再点「加载更多」 */
@@ -840,7 +865,8 @@
       grid.innerHTML = pending
         ? '<div class="album-empty">正在载入专辑列表…</div>'
         : '<div class="album-empty">当前条件下没有专辑，试试清除筛选</div>';
-      $("albumMore").hidden = !pending;
+      if (allChunksLoading) setAlbumMore("loading");
+      else setAlbumMore("none");
       return;
     }
     if (append && grid.querySelector(".album-card")) {
@@ -866,9 +892,19 @@
       bindAlbumCards(grid.querySelectorAll(".album-card"));
       bindCovers(grid);   /* 统一重绑封面懒加载（内部会先 unobserve 旧节点） */
     }
-    var hasMore = list.length > state.albumLimit || albumChunk < albumChunksTotal;
-    $("albumMore").hidden = !hasMore;
-    $("albumMore").innerHTML = "加载更多专辑（还有 " + Math.max(0, list.length - state.albumLimit) + " 张） <span aria-hidden=\"true\">↓</span>";
+    if (allChunksLoading) { setAlbumMore("loading"); return; }
+    /* 无筛选/无搜索时，「还有 N 张」按全站总数算，不按已下载分片算。
+       否则点一次「加载更多」会下载 200 张但只多显示 8 张，N 反而从 192 跳到 380。
+       筛选/搜索时用已加载列表长度（此时分片已补齐，数字本来就是准的）。 */
+    var total = list.length;
+    if (!state.artist && !state.label && !state.genre && !state.tags.length && !state.albumQuery) {
+      var fullCount = (DATA.meta && DATA.meta.postCount) || 0;
+      if (fullCount > total) total = fullCount;
+    }
+    var remaining = total - shown.length;
+    if (remaining > 0) setAlbumMore("more", remaining);
+    else if (albumChunk < albumChunksTotal) setAlbumMore("retry");
+    else setAlbumMore("none");
   }
   function updateAlbumsHint() {
     var bits = [];
@@ -1444,6 +1480,7 @@
       state.expanded.genre = true; state.genreLimit += stepLimit("genre"); renderGenres();
     });
     $("albumMore").addEventListener("click", function () {
+      if (allChunksLoading) return;   /* 后台正在补齐分片，按钮已置灰；防提前误点 */
       state.expanded.album = true; state.albumLimit += stepLimit("album");
       if (albumChunk < albumChunksTotal) {
         $("albumMore").disabled = true;
