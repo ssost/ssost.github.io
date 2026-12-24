@@ -19749,6 +19749,96 @@
    },
    "sheet": "原声音乐"
   },
+  "01131": {
+   "title": "[01131]戴伟《追龙Ⅱ 电影原声大碟》Chasing the Dragon II：Wild Wild Bunch (Original Motion Picture Soundtrack)[24-48 FLAC]",
+   "artist": "戴伟",
+   "album": "追龙Ⅱ 电影原声大碟",
+   "english": "Chasing the Dragon II：Wild Wild Bunch (Original Motion Picture Soundtrack)",
+   "format": "24-48 FLAC",
+   "year": "2019",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01132": {
+   "title": "[01132]韩国原声带《没关系 是爱情啊 电视原声带 Volume 2》 (괜찮아 사랑이야 (SBS 수목드라마) Original Soundtrack - Vol.2)[FLAC]",
+   "artist": "韩国原声带",
+   "album": "没关系 是爱情啊 电视原声带 Volume 2",
+   "english": "(괜찮아 사랑이야 (SBS 수목드라마) Original Soundtrack - Vol.2)",
+   "format": "FLAC",
+   "year": "2014",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01133": {
+   "title": "[01133]彭飞《囧妈 电影原声带》Lost in Russia (Original Motion Picture Soundtrack)[WAV]",
+   "artist": "彭飞",
+   "album": "囧妈 电影原声带",
+   "english": "Lost in Russia (Original Motion Picture Soundtrack)",
+   "format": "WAV",
+   "year": "2020",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01134": {
+   "title": "[01134]彭飞《受益人 电影原声带》My Dear Liar (Original Motion Picture Soundtrack)[24-48 WAV]",
+   "artist": "彭飞",
+   "album": "受益人 电影原声带",
+   "english": "My Dear Liar (Original Motion Picture Soundtrack)",
+   "format": "24-48 WAV",
+   "year": "2020",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01135": {
+   "title": "[01135]王者荣耀《王者荣耀 三周年音乐选集》(King of Glory 3rd Anniversary Music anthology)[WAV]",
+   "artist": "王者荣耀",
+   "album": "王者荣耀 三周年音乐选集",
+   "english": "(King of Glory 3rd Anniversary Music anthology)",
+   "format": "WAV",
+   "year": "2018",
+   "genre": [
+    "游戏"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25702,7 +25792,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1130,
+  "原声音乐": 1135,
   "史诗音乐": 300,
   "艺人合集": 7
  }
