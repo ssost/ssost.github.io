@@ -206,7 +206,7 @@ def write_site_files(
     if sparse:
         core["sparseTagPosts"] = sparse
     site_path = out_dir / "site.js"
-    site_path.write_text("window.SSOST_DATA=" + dumps(core) + ";\n", encoding="utf-8")
+    site_path.write_text("window.SSOST_DATA=" + dumps(core) + ";\n", encoding="utf-8", newline="\n")
 
     # 2) 专辑列表分片：首片紧随首屏加载，其余在用户展开时续传
     chunks: list[Path] = []
@@ -219,18 +219,20 @@ def write_site_files(
             + dumps([trim_post(p) for p in part])
             + ");\n",
             encoding="utf-8",
+            newline="\n",
         )
         chunks.append(path)
 
     # 3) 弹窗详情
     details = {str(p.get("id", "")): trim_detail(p) for p in posts}
     details_path = out_dir / "details.js"
-    details_path.write_text("window.SSOST_DETAILS=" + dumps(details) + ";\n", encoding="utf-8")
+    details_path.write_text("window.SSOST_DETAILS=" + dumps(details) + ";\n", encoding="utf-8", newline="\n")
 
     # 4) 完整目录
     catalog_path = out_dir / "catalog.js"
     catalog_path.write_text(
         "window.SSOST_CATALOG=" + dumps([trim_catalog(c) for c in catalog]) + ";\n",
         encoding="utf-8",
+        newline="\n",
     )
     return site_path, chunks[0], details_path, catalog_path

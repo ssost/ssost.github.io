@@ -11,8 +11,8 @@
 避免每次把全部封面重新解码再编码：既省运行时间，也避免反复重编码损失画质。
 需要统一规整全部封面时再用 --recompress-only。
 
-会把 data/posts.json 里的 cover 字段更新为本地路径，并重建站点的
-site.js / albums*.js / details.js / catalog.js 数据包。
+会把 data/posts.json 里的 cover 字段更新为本地路径（网易云 / QQ 音乐走直链白名单，
+仅规整缩略尺寸），并重建站点的 site.js / albums*.js / details.js / catalog.js 数据包。
 """
 
 from __future__ import annotations
@@ -24,7 +24,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
-from fetch_posts import download_covers  # noqa: E402
+from fetch_posts import direct_cover_url, download_covers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parent.parent
 MIN_COVER_BYTES = 1000        # 小于此值视为损坏/占位图
@@ -122,11 +122,12 @@ def main() -> int:
         )
 
     # 同步 cover 字段
-    # 网易云直链直接用原地址，不覆盖成本地路径（与 fetch_posts.py 的分流一致）
+    # 网易云 / QQ 音乐直链用规整后的原地址，不覆盖成本地路径（与 fetch_posts.py 白名单一致）
     for p in posts:
         source = p.get("coverSource", "") or ""
-        if "music.126.net" in source.lower():
-            p["cover"] = source
+        direct = direct_cover_url(source)
+        if direct:
+            p["cover"] = direct
             continue
         dest = cover_dir / f"{p['id']}.jpg"
         p["cover"] = f"assets/covers/{dest.name}" if dest.exists() and dest.stat().st_size > 1000 else ""
@@ -143,7 +144,7 @@ def main() -> int:
     site_path, albums_path, details_path, catalog_path = write_site_files(
         payload, ROOT / "data", artist_letter, index
     )
-    print(f"已更新数据：{payload['meta']['coverCount']} / {len(posts)} 张有本地封面")
+    print(f"已更新数据：{payload['meta']['coverCount']} / {len(posts)} 张有封面（含直链）")
     print(f"已更新 {site_path.name}、{albums_path.name}、{details_path.name} 与 {catalog_path.name}")
     return 0
 

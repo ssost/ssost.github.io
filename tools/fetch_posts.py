@@ -20,6 +20,7 @@ import re
 import threading
 import time
 import urllib.error
+import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from datetime import datetime, timezone
@@ -1076,9 +1077,44 @@ def enrich_catalog_from_posts(
     return filled
 
 
+# 图床直链白名单：这些站点封面无防盗链、带长缓存，不下载不入库，
+# 只把地址规整成卡片所需的缩略尺寸（网易云补 param=240y240，QQ 音乐换 R300x300），
+# 避免首屏直接下载几 MB 原图，也不占仓库体积。
+NETEASE_COVER_PARAM = "param=240y240"
+QQ_COVER_SIZE = "300x300"
+
+
+def _host_matches(host: str, domain: str) -> bool:
+    return host == domain or host.endswith("." + domain)
+
+
+def direct_cover_url(url: str) -> str:
+    """白名单图床的封面返回规整后的直链地址；其余情况返回空字符串。"""
+    if not isinstance(url, str) or not url.lower().startswith(("http://", "https://")):
+        return ""
+    try:
+        host = (urllib.parse.urlsplit(url).hostname or "").lower()
+    except ValueError:
+        return ""
+    if _host_matches(host, "music.126.net"):
+        if re.search(r"[?&]param=", url):
+            return url
+        return url + ("&" if "?" in url else "?") + NETEASE_COVER_PARAM
+    if _host_matches(host, "gtimg.cn"):
+        # 仅规整 QQ 音乐专辑封面路径：/music/photo_new/T002R800x800M...
+        return re.sub(
+            r"(/music/photo_new/T002R)\d+x\d+(M)",
+            rf"\g<1>{QQ_COVER_SIZE}\g<2>",
+            url,
+            count=1,
+        )
+    return ""
+
+
 def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit: int = 0) -> int:
     """把封面保存到本地，避免图片站点防盗链导致 GitHub Pages 上封面不显示。
 
+    网易云 / QQ 音乐走直链白名单，不下载不压缩，只规整缩略尺寸。
     limit 为 0 表示不限；已存在的封面直接复用，不计入下载量。
     """
     cover_dir.mkdir(parents=True, exist_ok=True)
@@ -1090,11 +1126,11 @@ def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit:
         url = post.get("coverSource", "")
         if not url.startswith("http"):
             return
-        # 网易云图片直链：实测无防盗链且带一年强缓存，直接用原地址加载更快，
-        # 也不占仓库体积。跳过下载/压缩/本地存储。其余图床仍走原方案。
-        # 注意放在本地文件复用判断之前，让已有本地封面的老帖下次也能切换。
-        if re.search(r"music\.126\.net", url, re.I):
-            post["cover"] = url
+        # 网易云 / QQ 音乐：白名单直链，不下载不压缩；只补齐缩略尺寸参数。
+        # 放在本地文件复用判断之前，让已有本地封面的老帖下次也能切回直链。
+        direct = direct_cover_url(url)
+        if direct:
+            post["cover"] = direct
             return
         dest = cover_dir / f"{post['id']}.jpg"
         if dest.exists() and dest.stat().st_size > 1000:
@@ -1350,7 +1386,7 @@ def main() -> None:
         "artistAliases": artist_map,
         "artistLetters": build_artist_letters(posts, catalog),
     }
-    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8")
+    out.write_text(json.dumps(payload, ensure_ascii=False, indent=2), encoding="utf-8", newline="\n")
 
     # 站点数据包：首屏 site.js + 按需 details.js + 延迟加载 catalog.js
     artist_index = build_artist_index(posts, catalog, artist_letter)
