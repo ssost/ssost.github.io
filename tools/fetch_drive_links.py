@@ -171,7 +171,6 @@ def parse_rows_by_regex(text: str) -> dict[str, dict[str, str]]:
         start = m.end()
         end = marks[i + 1].start() if i + 1 < len(marks) else min(len(text), start + 900)
         chunk = text[start:end]
-        title_end = chunk.find("]") if False else 0
         # 标题取编号后的一小段
         title = chunk[:80].strip()
         ct = CT_RE.search(chunk)

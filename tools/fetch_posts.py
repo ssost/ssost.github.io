@@ -15,7 +15,6 @@ from __future__ import annotations
 
 import argparse
 import html
-import io
 import json
 import re
 import threading
@@ -83,7 +82,6 @@ TAG_GROUPS = {
         ("Label", "厂牌"), ("SoundEffect", "音效"),
     ],
 }
-ALL_TAG_SLUGS = {slug for group in TAG_GROUPS.values() for slug, _ in group}
 
 
 def get_json(url: str, retries: int = 4) -> dict:
@@ -340,7 +338,7 @@ def _looks_like_artist(s: str) -> bool:
     if re.match(r"^\d", s):
         return False
     # 含强标点的多半是曲名；但中文顿号 '、' 常用于并列艺人（严屹宽、杜若溪），需放行
-    if re.search(r"[,，。/\\|~!！?？:：]", s):
+    if re.search(r"[,，;；。/\\|~!！?？:：]", s):
         return False
     # 括号注释：内容过长判为曲名
     for inner in re.findall(r"[（(]([^）)]*)[）)]", s):
@@ -369,7 +367,7 @@ def parse_singers(text: str) -> list[str]:
     """
     section = _tracks_section(text)
     if not section:
-        return ""
+        return []
     found: list[str] = []
     for line in section.split("\n"):
         # 兼容单层 '01. 曲名' 与双层 '1.01. 曲名'（CD 序号 + 曲目号）
@@ -384,11 +382,13 @@ def parse_singers(text: str) -> list[str]:
             continue
         cm = cands[0]
         raw_name = body[: cm.start()].strip()
-        # 多位并列艺人用逗号/顿号分隔（'左小祖咒, 范晓萱 - 曲名'），逐个拆开识别；
-        # 顿号 '、' 就在 _looks_like_artist 放行名单里，这里一并拆成独立艺人。
+        # 多位并列艺人用逗号/顿号/分号分隔（'左小祖咒, 范晓萱 - 曲名'、'孙俪;黄晓明 - 曲名'），
+        # 逐个拆开识别；顿号 '、' 就在 _looks_like_artist 放行名单里，这里一并拆成独立艺人。
+        # 不把 '&' / '/' 当分隔符：'&' 常见于双人组合名（Daryl Hall & John Oates）；
+        # '/' 若拆开会把 AC/DC 误拆成两个假艺人，留给 _looks_like_artist 的标点规则整体拒绝。
         # 注意：只拆连接号左侧的"艺人位"，曲名里的逗号（'彭飞 - 王多鱼，你兴奋起来啊！'）
         # 位于右侧，不会被误拆。
-        names = [n.strip() for n in re.split(r"[,，、]", raw_name) if n.strip()]
+        names = [n.strip() for n in re.split(r"[,，、;；]", raw_name) if n.strip()]
         for name in names:
             # 艺人名不应含剧集/节目注释（括号里多个词或较长），也不应过长
             if not name or len(name) > 30 or not _looks_like_artist(name):
@@ -444,7 +444,7 @@ def normalize_format(raw: str) -> str:
     # 24-192FLAC → 24-192 FLAC；24-96kHzFLAC → 24-96kHz FLAC
     s = re.sub(rf"(?<=\d)(?=(?:{codec_alt})\b)", " ", s, flags=re.I)
     # 320KMP3 → 320K MP3
-    s = re.sub(rf"(?<=[Kk])(?=(?:MP3|FLAC)\b)", " ", s)
+    s = re.sub(r"(?<=[Kk])(?=(?:MP3|FLAC)\b)", " ", s)
     # 编码本身大写
     s = re.sub(
         rf"(?<![A-Za-z])({codec_alt})(?![A-Za-z])",

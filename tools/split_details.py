@@ -1,6 +1,6 @@
 """把 details.js 拆成按 ID 的小文件，内容哈希命名，前端按需加载。
 
-用法（在 fetch_drive_links.py 之后运行）：
+用法（在 fetch_posts.py / split_payload.py / fetch_drive_links.py 重建 details.js 之后运行）：
     python tools/split_details.py
 
 输出：
@@ -9,7 +9,8 @@
 
 设计要点：
 - 文件名带内容哈希：详情内容变了 → 哈希变 → 新文件名 → 浏览器自动取新内容，破缓存。
-- 每次运行先删除旧的 {id}.{hash}.js，再写新的，避免残留旧文件。
+- 每次运行先写完全部新文件与索引 index.js，全部成功后再删除不在新索引里的旧
+  {id}.{hash}.js；中途失败时旧文件与旧索引仍完整可用，不会留下半套数据。
 - details.js 原文件不动，作为加载失败时的兜底。
 - 幂等：内容没变时新文件名与旧文件名相同，git 不会产生差异。
 """
@@ -48,15 +49,11 @@ def main() -> int:
         return 1
 
     OUT_DIR.mkdir(parents=True, exist_ok=True)
-    # 清理上一轮生成的带哈希小文件（保留 index.js 与其他文件）
-    removed = 0
-    for p in OUT_DIR.iterdir():
-        if p.is_file() and OLD_PATTERN.match(p.name):
-            p.unlink()
-            removed += 1
 
+    # 先把新文件全部写完、再写索引：旧索引此刻仍指向旧文件，中途失败不会坏站
     mapping: dict[str, str] = {}
     total_bytes = 0
+    written: set[str] = set()
     for pid, detail in details.items():
         pid = str(pid)
         if not pid:
@@ -64,14 +61,25 @@ def main() -> int:
         payload = dumps({pid: detail})
         digest = hashlib.sha256(payload.encode("utf-8")).hexdigest()[:8]
         name = f"{pid}.{digest}.js"
-        (OUT_DIR / name).write_text(ONE_PREFIX + payload + ";\n", encoding="utf-8")
+        content = ONE_PREFIX + payload + ";\n"
+        (OUT_DIR / name).write_text(content, encoding="utf-8", newline="\n")
+        written.add(name)
         mapping[pid] = digest
-        total_bytes += len((ONE_PREFIX + payload + ";\n").encode("utf-8"))
+        total_bytes += len(content.encode("utf-8"))
 
-    (OUT_DIR / "index.js").write_text(
-        INDEX_PREFIX + dumps(mapping) + ";\n", encoding="utf-8"
-    )
-    index_bytes = len((INDEX_PREFIX + dumps(mapping) + ";\n").encode("utf-8"))
+    index_content = INDEX_PREFIX + dumps(mapping) + ";\n"
+    (OUT_DIR / "index.js").write_text(index_content, encoding="utf-8", newline="\n")
+    index_bytes = len(index_content.encode("utf-8"))
+
+    # 新文件与索引都已就绪，再清理上一轮遗留、且不在本次索引里的旧哈希小文件
+    stale = [
+        p for p in OUT_DIR.iterdir()
+        if p.is_file() and OLD_PATTERN.match(p.name) and p.name not in written
+    ]
+    removed = 0
+    for p in stale:
+        p.unlink()
+        removed += 1
 
     print(f"拆分完成：{len(mapping)} 张专辑 → {len(mapping)} 个小文件")
     print(f"  清理旧文件 {removed} 个")

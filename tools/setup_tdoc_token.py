@@ -120,7 +120,7 @@ def main() -> int:
         method="PUT",
         payload={"encrypted_value": base64.b64encode(sealed).decode(), "key_id": key["key_id"]},
     )
-    print(f"  ✓ 完成。GitHub Actions 现在可以用新 token 全自动抓取腾讯文档。")
+    print("  ✓ 完成。GitHub Actions 现在可以用新 token 全自动抓取腾讯文档。")
     print(f"  验证：<https://github.com/{REPO}/actions> → 同步论坛数据 → Run workflow")
     return 0
 

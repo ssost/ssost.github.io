@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
-"""从已有的 data/posts.json 重新生成站点数据包（site.js / catalog.js），不重新抓取论坛。
+"""从已有的 data/posts.json 重新生成站点数据包（site.js / albums*.js / details.js / catalog.js），
+不重新抓取论坛。
 
 用法：
     python tools/split_payload.py

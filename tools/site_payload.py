@@ -2,10 +2,10 @@
 # -*- coding: utf-8 -*-
 """站点数据包拆分与瘦身。
 
-四个文件分工：
+输出的数据包分工：
     data/site.js      首屏核心：艺人索引、别名、标签/厂牌/类型统计（25 KB gzip）
-    data/albums.js    专辑列表：分片，按需加载（首片 12 帖，其余分片续传）
-    data/details.js   弹窗详情：简介、完整标题、网盘信息，点开专辑时加载
+    data/albums.js + albums1..N.js  专辑列表：每片 200 帖，首片随即加载，其余按需续传
+    data/details.js   弹窗详情：简介、完整标题、网盘信息（之后由 split_details.py 拆成按 ID 的小文件）
     data/catalog.js   完整目录：滚动到目录区时加载
 
 首屏只传核心索引，专辑与目录随滚动/点击逐步补齐，手机端打开明显更快。
