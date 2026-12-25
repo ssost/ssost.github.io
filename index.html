@@ -244,18 +244,20 @@
 <script src="data/albums.js" defer></script>
 <script src="assets/app.js" defer></script>
 <script>
-/* 完整目录较重，等首屏渲染完再异步加载，不阻塞打开速度 */
+/* 完整目录 gzip 约 63KB：首屏渲染完成后立即在空闲时异步加载，不再等滚动到目录或 10 秒兜底 */
 (function () {
-  /* 详情索引只有约 10KB（gzip），首屏空闲时预取。
-     这样点专辑时只需再下载一张详情小文件，不必先等索引再等详情两次往返。 */
+  /* 详情索引只有约 10KB（gzip），等完整目录加载完再预取。
+     这样点专辑时只需再下载一张详情小文件，不必先等索引再等详情两次往返，也不和首屏抢带宽。 */
   function prefetchDetailIndex() {
     if (window.SSOST_DETAIL_FILES) return;
     var s = document.createElement("script");
     s.src = "data/details/index.js";
     document.head.appendChild(s);
   }
-  if ("requestIdleCallback" in window) requestIdleCallback(prefetchDetailIndex, { timeout: 5000 });
-  else setTimeout(prefetchDetailIndex, 1500);
+  function scheduleDetailIndex() {
+    if ("requestIdleCallback" in window) requestIdleCallback(prefetchDetailIndex, { timeout: 2000 });
+    else setTimeout(prefetchDetailIndex, 800);
+  }
 
   var catalogRequested = false;
   var catalogRetries = 0;
@@ -266,6 +268,7 @@
     s.src = "data/catalog.js";
     s.onload = function () {
       if (window.SSOST_ON_CATALOG) window.SSOST_ON_CATALOG(window.SSOST_CATALOG || []);
+      scheduleDetailIndex();
     };
     s.onerror = function () {
       s.onload = s.onerror = null;
@@ -275,25 +278,23 @@
         catalogRequested = false;
         /* 指数退避：500 / 1000 / 1500ms，避免弱网下连续重试占满连接 */
         setTimeout(loadCatalog, 500 * catalogRetries);
-      } else {
-        console.warn("目录数据加载失败（已重试 3 次），目录栏目暂不可用");
+        return;
       }
+      console.warn("目录数据加载失败（已重试 3 次），目录栏目暂不可用");
+      scheduleDetailIndex();
     };
     document.head.appendChild(s);
   }
-  function nearCatalog() {
-    var el = document.getElementById("catalog");
-    if (!el) return loadCatalog();
-    if ("IntersectionObserver" in window) {
-      var io = new IntersectionObserver(function (es) {
-        if (es.some(function (e) { return e.isIntersecting; })) { io.disconnect(); loadCatalog(); }
-      }, { rootMargin: "600px" });
-      io.observe(el);
-    } else {
-      loadCatalog();
-    }
+  /* 首屏脚本（defer）执行完、DOMContentLoaded 触发后，立刻在空闲时预取目录；
+     用户不用滚动到目录区，也不用等 10 秒兜底。 */
+  function startCatalog() {
+    if ("requestIdleCallback" in window) requestIdleCallback(loadCatalog, { timeout: 900 });
+    else setTimeout(loadCatalog, 300);
   }
-  /* 带 #catalog 直达时不等空闲回调和观察器，立刻取目录数据；
+  if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", startCatalog);
+  else startCatalog();
+
+  /* 带 #catalog 直达时不等 DOMContentLoaded/空闲回调，立刻取目录数据；
      之后点导航改 hash 也走同一入口，loadCatalog 自带去重。 */
   function loadCatalogIfHash() {
     var h;
@@ -302,11 +303,6 @@
   }
   loadCatalogIfHash();
   window.addEventListener("hashchange", loadCatalogIfHash);
-  if ("requestIdleCallback" in window) requestIdleCallback(nearCatalog, { timeout: 2500 });
-  else setTimeout(nearCatalog, 1200);
-  /* 兜底延后到 10 秒：目录 348KB 不再和首次筛选/首次打开详情抢带宽。
-     用户滚动到目录区时观察器会立即加载，不受此兜底影响。 */
-  setTimeout(loadCatalog, 10000);
 })();
 </script>
 <script>
