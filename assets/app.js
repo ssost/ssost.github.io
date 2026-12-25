@@ -708,8 +708,29 @@
      所以增量/全量抓取、数据文件都无需改动。失败时三级回退，杜绝"半天加载不出来"。 */
   var COVER_CDN = "https://cdn.jsdelivr.net/gh/ssost/ssost.github.io@master/";
   var COVER_CDN_ALT = "https://gcore.jsdelivr.net/gh/ssost/ssost.github.io@master/";
+  /* 网易云 / QQ 音乐封面放行直链（不本地化），只在渲染时补齐缩略尺寸：
+     网易补 param=240y240，QQ 音乐把 T002R800x800M 换成 T002R300x300M。
+     规则与 tools/fetch_posts.py 的 direct_cover_url() 保持一致，旧数据也立即生效。 */
+  var NETEASE_PARAM = "param=240y240";
+  var QQ_COVER_SIZE = "300x300";
+  function normalizeRemoteCover(url) {
+    var m = /^https?:\/\/([^\/:?#]+)/i.exec(url);
+    if (!m) return url;
+    var host = m[1].toLowerCase();
+    if (host === "music.126.net" || /\.music\.126\.net$/.test(host)) {
+      if (/[?&]param=/.test(url)) return url;
+      return url + (url.indexOf("?") >= 0 ? "&" : "?") + NETEASE_PARAM;
+    }
+    if (host === "y.gtimg.cn" || /\.gtimg\.cn$/.test(host)) {
+      return url.replace(/(\/music\/photo_new\/T002R)\d+x\d+(M)/, function (all, head, tail) {
+        return head + QQ_COVER_SIZE + tail;
+      });
+    }
+    return url;
+  }
   function cdnCover(origin) {
-    if (!origin || /^https?:\/\//i.test(origin)) return origin;   /* 已是绝对地址则不拼前缀 */
+    if (!origin) return origin;
+    if (/^https?:\/\//i.test(origin)) return normalizeRemoteCover(origin);   /* 外链直链只规整尺寸，不拼本站 CDN 前缀 */
     return COVER_CDN + origin.replace(/^\.?\//, "");
   }
 
@@ -738,9 +759,18 @@
   function coverRetry(img, onFinalFail) {
     clearCoverWatchdog(img);
     var origin = img.getAttribute("data-origin") || "";
-    /* 外链封面（如网易云直链）：CDN 三级回退只对站内相对路径有效，
-       对绝对地址会拼出 .../https://... 的错地址。直接走占位即可。 */
+    /* 外链封面（网易云 / QQ 音乐直链）：CDN 三级回退只对站内相对路径有效，
+       对绝对地址会拼出 .../https://... 的错地址。先按规整后的直链重试一次，仍失败再走占位。 */
     if (/^https?:\/\//i.test(origin)) {
+      if (!img.getAttribute("data-ext-retry")) {
+        img.setAttribute("data-ext-retry", "1");
+        setTimeout(function () {
+          img.style.display = "";
+          img.src = normalizeRemoteCover(origin);
+          armCoverWatchdog(img);
+        }, 800);
+        return;
+      }
       if (typeof onFinalFail === "function") { onFinalFail(img); return; }
       img.style.display = "none";
       var fbExt = img.nextElementSibling;
