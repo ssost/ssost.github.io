@@ -1069,11 +1069,23 @@
       ["语种 Language", det.language],
       ["类别 Category", det.category]
     ];
-    /* 演唱 / 演奏：多首曲目常有多位演唱者，逐个列出并可换行，避免挤成一长串 */
+    /* 演唱 / 演奏：多首曲目常有多位演唱者，逐个列出并可换行，避免挤成一长串。
+       旧数据里 "孙俪;黄晓明" 这类分号并列还没拆开，这里按 ;/； 兜底拆分并去重；
+       数据层 parse_singers 修复后通常不会再含分号，此逻辑无副作用。 */
     if (det.singers && det.singers.length) {
-      rows.push(["演唱 / 演奏", det.singers.map(function (s) {
-        return '<span class="singer-item">' + esc(s) + "</span>";
-      }).join("")]);
+      var singerSeen = Object.create(null);
+      var singerNames = [];
+      det.singers.forEach(function (raw) {
+        String(raw == null ? "" : raw).split(/[;；]/).forEach(function (s) {
+          s = s.trim();
+          if (s && !singerSeen[s]) { singerSeen[s] = 1; singerNames.push(s); }
+        });
+      });
+      if (singerNames.length) {
+        rows.push(["演唱 / 演奏", singerNames.map(function (s) {
+          return '<span class="singer-item">' + esc(s) + "</span>";
+        }).join("")]);
+      }
     }
     $("modalMeta").innerHTML = rows.filter(function (r) { return r[1]; }).map(function (r) {
       var wide = (r[0].indexOf("类型") === 0 || r[0].indexOf("风格") === 0 || r[0].indexOf("艺人") === 0
