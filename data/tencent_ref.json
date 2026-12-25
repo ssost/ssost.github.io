@@ -19839,6 +19839,94 @@
    },
    "sheet": "原声音乐"
   },
+  "01136": {
+   "title": "[01136]王宗贤《十二生肖 电影原声大碟》Chinese Zodiac - CZ12 (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "王宗贤",
+   "album": "十二生肖 电影原声大碟",
+   "english": "Chinese Zodiac - CZ12 (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "2014",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569921478571-7e9470?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569921478571-7e9470?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01137": {
+   "title": "[01137]原声带《猎毒人 电视剧原声配乐》The drug hunter (Original soundtrack for the TV series)[FLAC]",
+   "artist": "原声带",
+   "album": "猎毒人 电视剧原声配乐",
+   "english": "The drug hunter (Original soundtrack for the TV series)",
+   "format": "FLAC",
+   "year": "2018",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569921481575-e609ee?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569921481575-e609ee?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01138": {
+   "title": "[01138]郑平昌《新上海滩 电视剧原声带》Shang Hai Bund (Original Motion Picture Soundtrack)[WAV]",
+   "artist": "郑平昌",
+   "album": "新上海滩 电视剧原声带",
+   "english": "Shang Hai Bund (Original Motion Picture Soundtrack)",
+   "format": "WAV",
+   "year": "2007",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01139": {
+   "title": "[01139]陈雪燃《北灵少年志之大主宰 电视剧影视原声带 (世界篇)》The great ruler (Original Motion Picture Soundtrack)[24-48 WAV]",
+   "artist": "陈雪燃",
+   "album": "北灵少年志之大主宰 电视剧影视原声带 (世界篇)",
+   "english": "The great ruler (Original Motion Picture Soundtrack)",
+   "format": "24-48 WAV",
+   "year": "2020",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
+  "01140": {
+   "title": "[01140]曹英沃《麻药王 마약왕》Drug King (Music from the Motion Picture)[FLAC]",
+   "artist": "曹英沃",
+   "album": "麻药王 마약왕",
+   "english": "Drug King (Music from the Motion Picture)",
+   "format": "FLAC",
+   "year": "2019",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://ssost.freeflarum.com/"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25792,7 +25880,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1135,
+  "原声音乐": 1140,
   "史诗音乐": 300,
   "艺人合集": 7
  }
