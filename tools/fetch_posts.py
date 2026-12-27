@@ -1097,8 +1097,16 @@ def direct_cover_url(url: str) -> str:
     except ValueError:
         return ""
     if _host_matches(host, "music.126.net"):
-        if re.search(r"[?&]param=", url):
-            return url
+        # 统一成缩略尺寸：原帖自带的 ?param=800y800 也要替换成 240y240，
+        # 否则新帖会原样加载几百 KB 的大图；没有 param 就补上。
+        if re.search(r"[?&]param=", url, re.I):
+            return re.sub(
+                r"([?&])param=[^&#]*",
+                lambda m: m.group(1) + NETEASE_COVER_PARAM,
+                url,
+                count=1,
+                flags=re.I,
+            )
         return url + ("&" if "?" in url else "?") + NETEASE_COVER_PARAM
     if _host_matches(host, "gtimg.cn"):
         # 仅规整 QQ 音乐专辑封面路径：/music/photo_new/T002R800x800M...
@@ -1114,7 +1122,7 @@ def direct_cover_url(url: str) -> str:
 def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit: int = 0) -> int:
     """把封面保存到本地，避免图片站点防盗链导致 GitHub Pages 上封面不显示。
 
-    网易云 / QQ 音乐走直链白名单，不下载不压缩，只规整缩略尺寸。
+    网易云 / QQ 音乐走直链白名单，不下载不压缩，只把缩略尺寸规整为 240 / 300。
     limit 为 0 表示不限；已存在的封面直接复用，不计入下载量。
     """
     cover_dir.mkdir(parents=True, exist_ok=True)
@@ -1126,7 +1134,7 @@ def download_covers(posts: list[dict], cover_dir: Path, workers: int = 6, limit:
         url = post.get("coverSource", "")
         if not url.startswith("http"):
             return
-        # 网易云 / QQ 音乐：白名单直链，不下载不压缩；只补齐缩略尺寸参数。
+        # 网易云 / QQ 音乐：白名单直链，不下载不压缩；只规整缩略尺寸参数。
         # 放在本地文件复用判断之前，让已有本地封面的老帖下次也能切回直链。
         direct = direct_cover_url(url)
         if direct:
