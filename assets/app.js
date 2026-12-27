@@ -718,7 +718,10 @@
     if (!m) return url;
     var host = m[1].toLowerCase();
     if (host === "music.126.net" || /\.music\.126\.net$/.test(host)) {
-      if (/[?&]param=/.test(url)) return url;
+      /* 原帖自带 ?param=800y800 等尺寸也统一替换为 240y240，没有则补上 */
+      if (/[?&]param=/i.test(url)) {
+        return url.replace(/([?&])param=[^&#]*/i, function (all, sep) { return sep + NETEASE_PARAM; });
+      }
       return url + (url.indexOf("?") >= 0 ? "&" : "?") + NETEASE_PARAM;
     }
     if (host === "y.gtimg.cn" || /\.gtimg\.cn$/.test(host)) {
