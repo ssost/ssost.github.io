@@ -20017,6 +20017,95 @@
    },
    "sheet": "原声音乐"
   },
+  "01146": {
+   "title": "[01146]韩国原声带《半之半 반의 반》A Piece of Your Mind (Original Television Soundtrack)[24-192 FLAC]",
+   "artist": "韩国原声带",
+   "album": "半之半 반의 반",
+   "english": "A Piece of Your Mind (Original Television Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2020",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01147": {
+   "title": "[01147]曹英沃《江南1970》(강남 1970 OST)[WAV]",
+   "artist": "曹英沃",
+   "album": "江南1970",
+   "english": "(강남 1970 OST)",
+   "format": "WAV",
+   "year": "2015",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01148": {
+   "title": "[01148]朱芸编《哪吒之魔童降世  原声音乐大碟》Nezha：Birth of the Demon Child (Original Motion Picture Soundtrack)[FLAC]",
+   "artist": "朱芸编",
+   "album": "哪吒之魔童降世  原声音乐大碟",
+   "english": "Nezha：Birth of the Demon Child (Original Motion Picture Soundtrack)",
+   "format": "FLAC",
+   "year": "2019",
+   "genre": [
+    "动漫"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
+  "01149": {
+   "title": "[01149]李弼浩 《贝多芬病毒 Beethoven Virus》(베토벤바이러스 OST)[FLAC]",
+   "artist": "李弼浩",
+   "album": "贝多芬病毒 Beethoven Virus",
+   "english": "(베토벤바이러스 OST)",
+   "format": "FLAC",
+   "year": "2008",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "text": "https://url11.ctfile.com/f/64260811-17569921484599-acb245?p=SSOST",
+    "link": "https://url11.ctfile.com/f/64260811-17569921484599-acb245?p=SSOST"
+   },
+   "sheet": "原声音乐"
+  },
+  "01150": {
+   "title": "[01150]Andrew Kawczynski《八佰 电影原声带》The Eight Hundred (Original Movie Soundtrack)[24-192 FLAC]",
+   "artist": "Andrew Kawczynski",
+   "album": "八佰 电影原声带",
+   "english": "The Eight Hundred (Original Movie Soundtrack)",
+   "format": "24-192 FLAC",
+   "year": "2020",
+   "genre": [
+    "影视"
+   ],
+   "label": "",
+   "drive": {
+    "link": "",
+    "vip": 1,
+    "tipLink": "https://docs.qq.com/smartsheet/DQnJZRkdDbndDWHFu"
+   },
+   "sheet": "原声音乐"
+  },
   "T0001": {
    "title": "[T0001]Joseph William Morgan – Awakening(2017)[24-192 FLAC]",
    "artist": "Joseph William Morgan",
@@ -25970,7 +26059,7 @@
   }
  },
  "counts": {
-  "原声音乐": 1145,
+  "原声音乐": 1150,
   "史诗音乐": 300,
   "艺人合集": 7
  }
