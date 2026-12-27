@@ -51,23 +51,25 @@ jobs:
 
       - name: 抓取论坛数据（增量：只抓最新发帖中的新贴）
         # 按 ?sort=newest 扫描，遇到已抓过的主题即停；旧贴复用 posts.json，不重复请求正文
-        # 每两周的周日 01:47 用 --full 全量重建，同步已删除/修改的主题
-        # 双周判断用「距基准日 2026-12-27 的天数」算周次，不看任务实际启动时刻：
+        # 每 4 周（28 天）的周日 01:47 用 --full 全量重建，同步已删除/修改的主题
+        # 全量周期判断用「距基准日 2026-12-27 的天数」算周次，不看任务实际启动时刻：
         # GitHub 定时任务常延迟数小时甚至跨到周一，按实际时间或 ISO 周判断会漏掉全量
         # 区分分钟，避免与每日 01:17 的增量重复
         # 论坛临时不可用时降级：保留仓库内已有数据，不阻断整条同步链路
         continue-on-error: true
         run: |
-          # 基准日 2026-12-27（周日）为第 0 周，每 14 天（偶数周）全量一次；
+          # 基准日 2026-12-27（周日）为第 0 周，每 4 周（28 天）全量一次；
           # 用「(今天 - 基准日) 的天数 / 7」取整算周次，延迟到周一仍算同一周。
           BASE_EPOCH=$(date -u -d '2026-12-27 00:00:00' +%s)
           WEEK_INDEX=$(( ($(date -u +%s) - BASE_EPOCH) / 86400 / 7 ))
-          # 手动触发时若选择 full=true，或双周周日定时（cron 来源 + 偶数周），走全量重建
+          # 全量间隔（周）：4 = 每 4 周（28 天）一次，以后想调周期只改这个数字
+          FULL_INTERVAL_WEEKS=4
+          # 手动触发时若选择 full=true，或到期的周日定时（cron 来源 + 当前周次能被间隔整除），走全量重建
           if [ "${{ github.event.inputs.full }}" = "true" ]; then
             echo "手动触发全量重建：同步已删除/修改的主题，重抓正文与新字段"
             python tools/fetch_posts.py --full --limit 0 --cover-limit 500
-          elif [ "${{ github.event.schedule }}" = "47 1 * * 0" ] && [ $((WEEK_INDEX % 2)) -eq 0 ]; then
-            echo "双周全量重建（距基准日第 ${WEEK_INDEX} 个周日）：同步已删除/修改的主题"
+          elif [ "${{ github.event.schedule }}" = "47 1 * * 0" ] && [ $((WEEK_INDEX % FULL_INTERVAL_WEEKS)) -eq 0 ]; then
+            echo "全量重建（距基准日第 ${WEEK_INDEX} 个周日，每 ${FULL_INTERVAL_WEEKS} 周一次）：同步已删除/修改的主题"
             python tools/fetch_posts.py --full --limit 0 --cover-limit 500
           else
             python tools/fetch_posts.py --cover-limit 500
